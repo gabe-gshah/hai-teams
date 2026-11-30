@@ -1,8 +1,10 @@
 # NegotiationToM — benchmark card
 
-<!-- size-budget: 8000 -->
+<!-- size-budget: 14000 -->
 <!-- One job — the operational card. Over the 5 KB nudge since 2026-10-05, when the results table
-     arrived: eight runs in two generations plus a Gemma caveat that changes how one cell is read. -->
+     arrived: eight runs in two generations plus a Gemma caveat that changes how one cell is read.
+     Raised to 14000 on 2026-11-30 for the 5% sample rerun's section; it moves to its record and
+     shrinks once that run is recorded (sample10-plan.md § WP11). -->
 
 Conflict management, under interpersonal processes. Upstream `HKUST-KnowComp/NegotiationToM`. No LLM
 judge — scored by exact match and micro/macro F1. Six providers have results. This is the benchmark
@@ -29,9 +31,11 @@ NegotiationToM/
 │   ├── run_negotiation.sh         sbatch, full run
 │   ├── run_pilot.sh               sbatch, 10% of the data
 │   └── results/
+├── NEG_{Qwen,Gemma}_DeepInfra/    the DeepInfra route; Gemma's also holds the 2026-08 speed comparison
 ├── neg_eval_core.py               the shared core every runner imports
 ├── preflight.py                   the one sanctioned route to a provider API
 ├── merge_neg_results.py
+├── criteria_subsample.json · sample5.json · build_sample5.py · test_neg_sample5.py
 └── NegotiationToM.json            the data
 ```
 
@@ -106,7 +110,8 @@ Per-metric cells and their sources live in the two workbooks' `NegotiationToM` s
 ```
 results/pilot/<task>/*.jsonl                pilot
 results/<task>/<model>_shard{N}of{M}.jsonl  full run — the shard tag is mandatory
-log_pilot.txt · log_shard%a.txt · .err
+results_sample5/<task>/<model>.jsonl        the 5% sample rerun, beside results/ (smoke: smoke_sample5/)
+log_pilot.txt · log_shard%a.txt · log_sample5.txt · .err
 NEG_*/*_HALT.txt                            check these before grepping any log; a criteria
                                             run's are prefixed with its tag (rep1_BILLING_HALT.txt)
 ```
@@ -119,6 +124,70 @@ Tasks are `desire`, `belief`, `intention`.
 `bash run_merge.sh` if sharded.
 Then, for stability and robustness, `sbatch run_criteria.sh` in the same folder once the full run has
 finished — `--subsample criteria_subsample.json`, outputs in `results/<tag>/`: [criteria-runs.md](../../criteria-runs.md).
+
+## The 5% sample rerun — written 2026-11-30, not submitted
+
+Criteria 1, 2, 3 and 6 for Qwen, Gemma and Deepseek (GPT and Gemini have them from their full runs).
+`sample5.json`: the first 119 of the seed-42 order, so a prefix of `criteria_subsample.json`;
+238 desire + 238 belief + 233 intention = **709 rows**, 232 / 232 / 233 scored. `build_sample5.py
+--check` proves the file, the order and the counts. Method and decisions:
+[sample10-plan.md](../../sample10-plan.md). **It runs today's settled config (D1 = B), not the
+reported runs'.**
+
+| Model | Folder · runner | Config |
+|---|---|---|
+| Qwen | `NEG_Qwen_DeepInfra` (new; `NEG_Qwen` untouched) · `qwen_di_neg_sample.py` | DeepInfra, `reasoning: {enabled: false}`, `max_tokens=8192`, prompt ceiling, `CutRetry` |
+| Gemma | `NEG_Gemma_DeepInfra` · `gemma_di_neg_sample.py` | DeepInfra, no reasoning parameter, `max_tokens=4096` |
+| Deepseek | `NEG_Deepseek`, beside the legacy runner · `deepseek_neg_sample.py` | `deepseek-flash`, `max_tokens=16384`, prompt ceiling, `CutRetry` (forced answer: thinking disabled) |
+
+All three: `temperature=0`, `seed=42` (negotiated, required as asked), SDK retries off, five
+attempts in the core's `sample_call`. Ceiling texts are the bbh and MMLU sample runners', verbatim.
+
+- **`--tag sample5` runs `sample5.json` only, into `results_sample5/`**, never `results/`;
+  `smoke-sample5` takes a subset of it, into `smoke_sample5/`. The runners refuse every other
+  invocation, and the legacy runners refuse these tags. A missing provider key stops a runner
+  before any client exists. `run_config.json` holds the runner's config too, so a resume under
+  other parameters or ceiling texts is refused. Markers are `sample5_*_HALT.txt`.
+- **Row fields**: the six of evaluation-criteria.md plus `failed`, `ts`, `seed`, `served_model`,
+  `cut_retry_runner`, `reasoning_chars`, `think_tag_calls`, `attempts_without_usage`,
+  `billed_estimated_cost`, `reasoning_fallback_calls`, `halted`, `cut_retry` / `forced_answer`
+  with `first_*` / `retry_*` / `forced_*`, and `prior_*`. **Unlike bbh's, this core's token fields
+  are already billed sums** (every request that returned usage, CutRetry stages included), and
+  `n_attempts` counts every HTTP request.
+- **Exit codes**: bbh's 0 / 1 / 2 / 3, from `sample_audit` and the halts.
+  - **1**: a failed row (no response), or for Qwen and Deepseek an unfinished one (ended `length`
+    with no forced answer). Resubmit: resume calls exactly those again. Until a new row replaces
+    one, it stays in every save, and `prior_*` carries what the earlier runs spent. Also exit 1: a
+    BILLING, QUOTA or FAILURE halt, and a refusal at start (another config, rows without
+    `run_config.json`, the wrong subsample).
+  - **2**: a forced answer that filled its cap or reasoned again. Read those rows.
+  - **3**: Qwen or Gemma came back thinking. Do not resubmit.
+  - **A Gemma row cut at `max_tokens` is done**, as in bbh: there is no CutRetry to give it, so it
+    keeps `finish_reason` `length`, counts in the audit's `length` column, and is never re-billed.
+    `sample_row_done(row)` reads the row's `cut_retry_runner` to tell the two apart.
+  - Where this differs from bbh: SIGTERM exits 143, and argparse's own usage errors exit 2.
+- **The row in flight at a halt or SIGTERM is written failed**, with every call it paid for and
+  `halted` naming the stop (`BILLING`, `THINKING`, `SystemExit: 143`). Saves are atomic. A request
+  still open when SIGTERM lands is not counted in `n_attempts` (bbh counts it); it returned no
+  usage, so the tokens are unaffected.
+- **A thinking reply halts with exit 3** (`sample5_THINKING_HALT.txt`). A new run never clears that
+  marker. It refuses to start, exit 3, while the marker exists or a stored row shows thinking.
+  Archive the folder and ask before deleting the marker.
+- **Known limit, not fixed:** a watchdog timeout inside a CutRetry stage restarts the row from its
+  first stage, so that row bills its first cut twice.
+- **Without the sample tag nothing changed**: `test_neg_sample5.py` Part A runs the core at
+  `6d050464` and this one side by side — six invocations, row fields on and off, a resume — and
+  their files are byte-identical. Part A needs git, so on Quest it prints SKIPPED. Parts B and C
+  cover the sample path and the review's fixes. The one change every run sees is that DeepInfra's
+  402 ("positive balance") now halts as billing.
+- **Smoke, 2026-11-30**, three times (before and after each review round), dialogue `566-5`, 5 rows
+  a model. Every row was answered and parsed, none cut. Per row: Qwen 0.3–1.9 s and 11–15 output
+  tokens; Gemma 0.35–2.2 s and 11–16; Deepseek 1.9–24 s and 166–2,594 (reasoning 149–2,579). With
+  seed 42, Deepseek's answers repeated but its token counts did not.
+- **Run order**: the user verifies. Then one transfer: the core, the three runners, the three
+  `run_neg_sample5.sh`, `sample5.json`, `build_sample5.py` and the test, with `md5sum` on both
+  sides. Then `sbatch run_neg_sample5.sh` per model, from anywhere. **Not on Quest.** The local
+  `.env` here has no `DEEPSEEK_API_KEY`; Quest's has not been checked for it or for `DEEPINFRA_API_KEY`.
 
 ## Its own traps
 

@@ -43,7 +43,8 @@ their own. This is how they are designed, run and turned into numbers.
 | Job | `sbatch run_criteria.sh` in the model folder: array 0–6 = rep1–5, shuffle, paraphrase | same | `sbatch run_aware_reps.sh`: array 1–5 |
 
 - **Guards.** NegotiationToM tags are an allow-list (`rep<N>`, `perturb-shuffle`,
-  `perturb-paraphrase`, `smoke-<name>`) and need `--subsample`; the command line, including the
+  `perturb-paraphrase`, `smoke-<name>`, and `sample5` for the sample rerun, which is not a criteria
+  4–5 run) and need `--subsample`; the command line, including the
   subsample's ids, is validated in `parse_cli` before the probe call, so a rejected command spends
   nothing and writes nothing. A tag resumes only under the configuration its `run_config.json`
   recorded (model, perturbation, seed, subsample md5, and a fingerprint of the prompts it renders);

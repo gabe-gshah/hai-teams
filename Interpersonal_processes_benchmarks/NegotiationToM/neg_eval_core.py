@@ -65,6 +65,9 @@ STATS = {
 # what evaluation-criteria.md asks of a run made before its runner was updated.
 _ROW = {}
 _ROW_FIELDS = [False]
+# The 5% sample rerun's extra row fields (enable_sample_fields, below). Off unless a sample runner
+# turns it on, so every row an older runner writes keeps exactly the keys it always had.
+_SAMPLE = {"on": False, "constant": {}}
 
 
 def enable_row_fields():
@@ -77,6 +80,8 @@ def row_meta_reset():
         return
     _ROW.update({"prompt_tokens": None, "completion_tokens": None, "reasoning_tokens": None,
                  "latency_s": None, "finish_reason": None, "n_attempts": 0})
+    if _SAMPLE["on"]:
+        _ROW.update(dict(SAMPLE_ROW_DEFAULTS))
 
 
 def _row_add(prompt_tokens, completion_tokens, usage_seen, finish_reason, reasoning_tokens,
@@ -97,12 +102,19 @@ def _row_add(prompt_tokens, completion_tokens, usage_seen, finish_reason, reason
         _ROW["latency_s"] = latency_s
 
 
-def row_meta(pred):
-    """The row's usage fields plus parse_ok, then cleared so the next row starts empty."""
+def row_meta(pred, raw=None):
+    """The row's usage fields plus parse_ok, then cleared so the next row starts empty.
+
+    `raw` is read only for a sample run, whose rows also say `failed` (no response at all — every
+    attempt failed), when they were written, and the run's constants (sample tag, seed)."""
     if not _ROW_FIELDS[0]:
         return {}
     meta = dict(_ROW)
     meta["parse_ok"] = isinstance(pred, dict)
+    if _SAMPLE["on"]:
+        meta["failed"] = int(not (raw or "").strip())
+        meta["ts"] = time.strftime("%Y-%m-%dT%H:%M:%S")
+        meta.update(_SAMPLE["constant"])
     _ROW.clear()
     return meta
 
@@ -208,6 +220,8 @@ def record_empty():
 def record_error():
     if _ROW:
         _ROW["n_attempts"] += 1
+        if "attempts_without_usage" in _ROW:      # a sample row only: an exception bills nothing we see
+            _ROW["attempts_without_usage"] += 1
     STATS["errors"] += 1
 
 
@@ -270,6 +284,11 @@ BILLING_SIGNATURES = (
     "requires more credits",
     "openrouter_credits",
     "but can only afford",
+    # DeepInfra's 402, added 2026-11-30 before this core's first DeepInfra run (the sample rerun):
+    # "You need positive balance to do inference. Please add balance manually or setup top-up". It
+    # matched nothing above, so PlanBench's Qwen met it on 2026-11-15 and wrote rows empty until
+    # FAILURE_HALT (provider-gotchas.md). Money-only wording, like every entry here.
+    "positive balance",
 )
 
 # Throughput limits, kept for documentation and for `retry_delay`. They are deliberately NOT used to
@@ -364,7 +383,11 @@ def is_billing_failure(error):
 # folder. Without it `note_outcome` — which has no arguments — could only exit silently, leaving the
 # two abort paths with different evidence.
 _RUN_CONTEXT = {"model": "unknown", "script_dir": ".", "tag": None}
+# THINKING_HALT.txt (a sample run's, halt_thinking) is deliberately NOT here: a new run never clears
+# it, and refuses to start while it exists (_check_sample_start) — as in bbh, MMLU and DocVQA.
 HALT_MARKERS = ("BILLING_HALT.txt", "QUOTA_HALT.txt", "FAILURE_HALT.txt")
+# The kind of the last halt (BILLING, THINKING, ...), for a sample row in flight when it stopped.
+_LAST_HALT = [None]
 
 
 def _marker_name(base):
@@ -404,6 +427,11 @@ def _prune_advice():
     retries on a *different* error already persisted a row with an empty raw_response and a zero
     score, and `load_checkpoint` would skip it forever on resume.
     """
+    if _RUN_CONTEXT["tag"] in SAMPLE_DIRS:
+        # prune_failed_rows.py reads results/ only, and a sample run needs no pruning: resume
+        # calls its failed and unfinished rows again (load_resumable).
+        return ("Resubmit the same command: resume calls the failed and unfinished rows again and "
+                "keeps what they cost (prior_*). Do not run prune_failed_rows.py on a sample run.")
     spoiled = STATS["empty"] + STATS["errors"] + STATS["parse_fail"]
     if spoiled:
         return (f"{spoiled} earlier call(s) already failed, so rows may have been written empty — "
@@ -411,8 +439,10 @@ def _prune_advice():
     return "No failed rows were written before this point, so a plain resume is safe."
 
 
-def _halt(kind, marker_name, detail, advice):
-    """Write the marker, say why on both streams, then exit. Shared by every abort path."""
+def _halt(kind, marker_name, detail, advice, code=None):
+    """Write the marker, say why on both streams, then exit. Shared by every abort path. `code` —
+    the sample run's THINKING halt only, exit 3 — replaces the message exit (status 1)."""
+    _LAST_HALT[0] = kind
     model = _RUN_CONTEXT["model"]
     marker = os.path.join(_RUN_CONTEXT["script_dir"], _marker_name(marker_name))
     stamp = time.strftime("%Y-%m-%d %H:%M:%S")
@@ -425,6 +455,9 @@ def _halt(kind, marker_name, detail, advice):
         print(f"[{model}] could not write {marker}: {error}", flush=True)
     print(f"\n!!! {kind} HALT [{model}] {stamp}\n{detail}\n", file=sys.stderr, flush=True)
     print(f"[{model}] {kind} HALT — stopping immediately, marker at {marker}", flush=True)
+    if code is not None:
+        print(f"aborting: {model} stopped on {kind.lower()}. {advice}", file=sys.stderr, flush=True)
+        raise SystemExit(code)
     raise SystemExit(f"aborting: {model} stopped on {kind.lower()}. {advice}")
 
 
@@ -630,8 +663,12 @@ AUTH_STATUS = (401, 403)
 EFFORT_FALLBACKS = ("minimal", "low", "medium", "high")
 
 
-def negotiate(client, model, wanted, verbose=True):
+def negotiate(client, model, wanted, verbose=True, fixed=None):
     """Find which of `wanted` an OpenAI-compatible model actually accepts, in one probe call.
+
+    `fixed` (a sample runner's `extra_body`, e.g. Qwen's reasoning switch) is sent on the probe as
+    it will be on every call, and is never negotiated away. None — every older caller — sends
+    exactly what it always did.
 
     Ported verbatim in behaviour from `Tasks_benchmarks/bbh/bbh_eval_core.py::negotiate`, which
     took it from EmoBench. It lives in this core rather than in a runner for the same reason the
@@ -648,7 +685,8 @@ def negotiate(client, model, wanted, verbose=True):
     for _ in range(len(wanted) + 2):
         try:
             client.chat.completions.create(
-                model=model, messages=[{"role": "user", "content": "Reply with: ok"}], **params)
+                model=model, messages=[{"role": "user", "content": "Reply with: ok"}], **params,
+                **(fixed or {}))
             return params, notes
         except Exception as error:
             err = str(error)
@@ -772,6 +810,17 @@ def backoff_sleep(seconds):
         _slept[0] += seconds
         remaining = int(max(1, round(_deadline[0] - time.time())))
         signal.alarm(remaining)
+
+
+def rearm_call_timeout():
+    """Give the HTTP request about to start the whole ceiling. Used by the sample rerun only, where
+    one call_api makes up to three requests in sequence (CutRetry's stages, each up to max_tokens)
+    and up to five attempts of each: a ceiling sized for one request would otherwise be shared by
+    all of them and cut a legitimate third call short. Outside guarded_call it does nothing."""
+    if not hasattr(signal, "SIGALRM") or _deadline[0] is None:
+        return
+    _deadline[0] = time.time() + HARD_CALL_TIMEOUT
+    signal.alarm(HARD_CALL_TIMEOUT)
 
 
 def guarded_call(call_api, messages, model):
@@ -1039,6 +1088,107 @@ def load_checkpoint(path):
     return done, rows
 
 
+def is_cut_retry_runner():
+    """Whether the sample runner registered in this process uses CutRetry — its config has
+    `forced_answer`, bbh's own test (`"forced_answer" in config`, bbh_eval_core.is_unfinished)."""
+    return "forced_answer" in (_RUNNER_CONFIG[0] or {})
+
+
+def sample_row_done(row, cut_retry_runner=None):
+    """A stored sample row resume may skip: answered (not `failed`) and, for a CutRetry runner only,
+    not left unfinished — ended `length` with no forced answer (a retry cut with nothing to hand
+    back). As bbh's is_unfinished, the rule needs CutRetry: a Gemma reply cut at max_tokens has no
+    retry to give it, so it is done, its `finish_reason` saying so; calling it again would only
+    re-bill a deterministic cut. A forced answer at its cap is done too: read, not re-called
+    (sample_audit's exit 2).
+
+    Which runner wrote the row is the row's `cut_retry_runner` (a run constant on every sample row);
+    a row without one falls back to the runner registered in this process — none in a reader such
+    as sample10_report.py, which then treats it as no CutRetry. Pass `cut_retry_runner` to say."""
+    if not str(row.get("raw_response") or "").strip():
+        return False
+    if cut_retry_runner is None:
+        cut_retry_runner = row.get("cut_retry_runner")
+    if cut_retry_runner is None:
+        cut_retry_runner = is_cut_retry_runner()
+    return not (cut_retry_runner and row.get("finish_reason") == "length"
+                and not row.get("forced_answer"))
+
+
+def load_resumable(path, tag):
+    """load_checkpoint, plus — for a sample run only — the rows to call again.
+
+    Anything but a sample tag gets exactly load_checkpoint's (done, rows) and no prior rows, so a
+    resume skips every stored uid as it always has (prune_failed_rows.py is that path's remedy).
+    A sample run instead takes a stored row that is not done (sample_row_done: failed, or — on a
+    CutRetry runner — left unfinished at the cap) out of the done set: resume calls it again, fold_prior keeps what the
+    earlier runs spent, and until its new row exists it is HELD — kept in every save (kept_rows), so
+    a resume stopped before reaching it cannot drop it or its history."""
+    done, rows = load_checkpoint(path)
+    if tag not in SAMPLE_DIRS:
+        return done, rows, {}
+    prior = {r["uid"]: r for r in rows if not sample_row_done(r)}
+    if prior:
+        print(f"[resume] {len(prior)} failed or unfinished row(s) in {os.path.basename(path)} will "
+              f"be called again", flush=True)
+    rows = [r for r in rows if r["uid"] not in prior]
+    return {r["uid"] for r in rows}, rows, prior
+
+
+def kept_rows(results, prior):
+    """What a save writes: the rows of this run plus every held row not yet replaced (prior pops a
+    row as its replacement is appended). With no held rows — every run but a sample resume — it is
+    `results` itself."""
+    return results + list(prior.values()) if prior else results
+
+
+def save_rows(path, results, prior, tag):
+    """save_checkpoint for the run loops. A sample run keeps its held rows and writes atomically —
+    a temporary file, then os.replace — since --save-every 1 rewrites the file on every row and a
+    stop mid-write must leave the last complete file. Every other run: save_checkpoint, as before."""
+    if tag not in SAMPLE_DIRS:
+        save_checkpoint(path, results)
+        return
+    tmp = path + ".tmp"
+    save_checkpoint(tmp, kept_rows(results, prior))
+    os.replace(tmp, path)
+
+
+def call_for_row(call_api, messages, model, tag):
+    """call_and_parse, returning (raw, pred, stop). For a sample run a halt or a SIGTERM (any
+    SystemExit) during the row is caught and returned as `stop`, so the loop writes the row in
+    flight — failed, with every call it had paid for and `halted` naming the stop — before it
+    re-raises. Every other run gets call_and_parse unchanged: the stop propagates, as before."""
+    if tag not in SAMPLE_DIRS:
+        raw, pred = call_and_parse(call_api, messages, model)
+        return raw, pred, None
+    _LAST_HALT[0] = None
+    try:
+        raw, pred = call_and_parse(call_api, messages, model)
+        return raw, pred, None
+    except SystemExit as stop:
+        row_note(halted=_LAST_HALT[0] or f"SystemExit: {stop.code}")
+        return None, None, stop
+
+
+PRIOR_SUMS = ("n_attempts", "prompt_tokens", "completion_tokens", "reasoning_tokens",
+              "attempts_without_usage", "billed_estimated_cost")
+
+
+def fold_prior(row, prior):
+    """`row` replaces `prior`, a stored failed row of a sample run. The row's own fields stay this
+    run's; `prior_<field>` carries what every earlier run of the row spent (summed, None where none
+    reported it) and `prior_failed_runs` how many there were — so the row's bill is its own plus
+    its prior_*. With no prior (every row of every other run) the row is returned untouched."""
+    if prior is None:
+        return row
+    for key in PRIOR_SUMS:
+        values = [v for v in (prior.get(key), prior.get(f"prior_{key}")) if v is not None]
+        row[f"prior_{key}"] = sum(values) if values else None
+    row["prior_failed_runs"] = (prior.get("prior_failed_runs") or 0) + 1
+    return row
+
+
 _last_pulse = [0.0]
 PULSE_EVERY = 600          # seconds between one-line progress pulses
 
@@ -1098,12 +1248,29 @@ def _pulse():
           f"effective {per_row:.1f}s/row -> {60 / per_row:.2f} rows/min{tail}", flush=True)
 
 
+# The sample rerun's tags and the folder each writes, beside results/ rather than in it — the plan's
+# rule for every benchmark's sample (sample10-plan.md § Rules), so nothing that reads or globs
+# results/ (the merge, prune_failed_rows.py, criteria_report.py's main run) ever meets these rows.
+# smoke-sample5 is a local --subsample smoke of the same runner.
+SAMPLE_DIRS = {"sample5": "results_sample5", "smoke-sample5": "smoke_sample5"}
+
+
+def tag_root(script_dir, tag):
+    """Where a tagged run writes: results/<tag>/ for a criteria run, its own folder for a sample."""
+    if tag in SAMPLE_DIRS:
+        return os.path.join(script_dir, SAMPLE_DIRS[tag])
+    return os.path.join(script_dir, "results", tag)
+
+
 def output_paths(script_dir, task, model, shard, total_shards, pilot=False, tag=None):
     # Pilot output is kept under results/pilot/ so it can never overwrite a full run, and a tagged
     # run (a criteria repeat or perturbation) under results/<tag>/ for the same reason: written into
     # the main checkpoint, resume would skip every uid already there and the repeat would never run.
-    parts = [script_dir, "results"] + ([tag] if tag else ["pilot"] if pilot else []) + [task]
-    out_dir = os.path.join(*parts)
+    if tag in SAMPLE_DIRS:
+        out_dir = os.path.join(tag_root(script_dir, tag), task)
+    else:
+        parts = [script_dir, "results"] + ([tag] if tag else ["pilot"] if pilot else []) + [task]
+        out_dir = os.path.join(*parts)
     os.makedirs(out_dir, exist_ok=True)
     tag = f"_shard{shard}of{total_shards}" if total_shards > 1 else ""
     stem = model_slug(model) + tag
@@ -1182,25 +1349,29 @@ def run_desire(data, call_api, model, script_dir, shard, total_shards, save_ever
     rows = shard_slice(rows, shard, total_shards)
     out_dir, stem, checkpoint = output_paths(script_dir, "desire", model, shard, total_shards,
                                              pilot, tag)
-    done, results = load_checkpoint(checkpoint)
+    done, results, prior = load_resumable(checkpoint, tag)
     try:
         for item in rows:
             uid = f"{item['dialogue_id']}_{item['agent']}_desire"
             if uid in done:
                 continue
-            raw, pred = call_and_parse(call_api, desire_messages(item["dialogue"], item["agent"]), model)
-            results.append({"uid": uid, "dialogue_id": item["dialogue_id"], "agent": item["agent"],
-                            "gold_desire": item["gold_desire"], "pred": pred,
-                            "raw_response": raw or "", "desire_em": desire_em(pred, item["gold_desire"]),
-                            **row_meta(pred)})
+            raw, pred, stop = call_for_row(call_api, desire_messages(item["dialogue"], item["agent"]),
+                                           model, tag)
+            results.append(fold_prior(
+                {"uid": uid, "dialogue_id": item["dialogue_id"], "agent": item["agent"],
+                 "gold_desire": item["gold_desire"], "pred": pred,
+                 "raw_response": raw or "", "desire_em": desire_em(pred, item["gold_desire"]),
+                 **row_meta(pred, raw)}, prior.pop(uid, None)))
             done.add(uid)
+            if stop is not None:            # a sample run's halt: the row in flight is written
+                raise stop
             if len(results) % save_every == 0:
-                save_checkpoint(checkpoint, results)
+                save_rows(checkpoint, results, prior, tag)
     finally:
         # Runs even when a halt raises SystemExit mid-loop, so an abort never
         # discards the up-to-save_every-1 items completed since the last write.
-        save_checkpoint(checkpoint, results)
-    write_task_outputs("desire", results, out_dir, stem)
+        save_rows(checkpoint, results, prior, tag)
+    write_task_outputs("desire", kept_rows(results, prior), out_dir, stem)
 
 
 def run_belief(data, call_api, model, script_dir, shard, total_shards, save_every, pilot=False,
@@ -1218,27 +1389,30 @@ def run_belief(data, call_api, model, script_dir, shard, total_shards, save_ever
     rows = shard_slice(rows, shard, total_shards)
     out_dir, stem, checkpoint = output_paths(script_dir, "belief", model, shard, total_shards,
                                              pilot, tag)
-    done, results = load_checkpoint(checkpoint)
+    done, results, prior = load_resumable(checkpoint, tag)
     try:
         for item in rows:
             uid = f"{item['dialogue_id']}_{item['agent']}_belief"
             if uid in done:
                 continue
             messages = belief_messages(item["dialogue"], item["agent"], item["opponent"])
-            raw, pred = call_and_parse(call_api, messages, model)
-            results.append({"uid": uid, "dialogue_id": item["dialogue_id"], "agent": item["agent"],
-                            "opponent": item["opponent"], "gold_high": item["gold_high"],
-                            "gold_med": item["gold_med"], "gold_low": item["gold_low"], "pred": pred,
-                            "belief_em": belief_em(pred, item["gold_high"], item["gold_med"], item["gold_low"]),
-                            "raw_response": raw or "", **row_meta(pred)})
+            raw, pred, stop = call_for_row(call_api, messages, model, tag)
+            results.append(fold_prior(
+                {"uid": uid, "dialogue_id": item["dialogue_id"], "agent": item["agent"],
+                 "opponent": item["opponent"], "gold_high": item["gold_high"],
+                 "gold_med": item["gold_med"], "gold_low": item["gold_low"], "pred": pred,
+                 "belief_em": belief_em(pred, item["gold_high"], item["gold_med"], item["gold_low"]),
+                 "raw_response": raw or "", **row_meta(pred, raw)}, prior.pop(uid, None)))
             done.add(uid)
+            if stop is not None:            # a sample run's halt: the row in flight is written
+                raise stop
             if len(results) % save_every == 0:
-                save_checkpoint(checkpoint, results)
+                save_rows(checkpoint, results, prior, tag)
     finally:
         # Runs even when a halt raises SystemExit mid-loop, so an abort never
         # discards the up-to-save_every-1 items completed since the last write.
-        save_checkpoint(checkpoint, results)
-    write_task_outputs("belief", results, out_dir, stem)
+        save_rows(checkpoint, results, prior, tag)
+    write_task_outputs("belief", kept_rows(results, prior), out_dir, stem)
 
 
 def run_intention(data, call_api, model, script_dir, shard, total_shards, save_every, pilot=False,
@@ -1261,33 +1435,39 @@ def run_intention(data, call_api, model, script_dir, shard, total_shards, save_e
     rows = shard_slice(rows, shard, total_shards)
     out_dir, stem, checkpoint = output_paths(script_dir, "intention", model, shard, total_shards,
                                              pilot, tag)
-    done, results = load_checkpoint(checkpoint)
+    done, results, prior = load_resumable(checkpoint, tag)
     try:
         for item in rows:
             uid = f"{item['dialogue_id']}_utt{item['utt_idx']}_intention"
             if uid in done:
                 continue
-            raw, pred = call_and_parse(call_api, intention_messages(item["dialogue"], item["target"]), model)
+            raw, pred, stop = call_for_row(call_api, intention_messages(item["dialogue"], item["target"]),
+                                           model, tag)
             pred_intents = (pred or {}).get("intents", [])
             if isinstance(pred_intents, str):
                 pred_intents = [part.strip() for part in pred_intents.split(",") if part.strip()]
-            results.append({"uid": uid, "dialogue_id": item["dialogue_id"], "utt_idx": item["utt_idx"],
-                            "target_utterance": item["target"], "gold_intent": item["gold_intent"],
-                            "gold_bitmask": intent_bitmask(item["gold_intent"]),
-                            "pred_intents": pred_intents, "pred_bitmask": intent_bitmask(pred_intents),
-                            "raw_response": raw or "", **row_meta(pred)})
+            results.append(fold_prior(
+                {"uid": uid, "dialogue_id": item["dialogue_id"], "utt_idx": item["utt_idx"],
+                 "target_utterance": item["target"], "gold_intent": item["gold_intent"],
+                 "gold_bitmask": intent_bitmask(item["gold_intent"]),
+                 "pred_intents": pred_intents, "pred_bitmask": intent_bitmask(pred_intents),
+                 "raw_response": raw or "", **row_meta(pred, raw)}, prior.pop(uid, None)))
             done.add(uid)
+            if stop is not None:            # a sample run's halt: the row in flight is written
+                raise stop
             if len(results) % save_every == 0:
-                save_checkpoint(checkpoint, results)
+                save_rows(checkpoint, results, prior, tag)
     finally:
         # Runs even when a halt raises SystemExit mid-loop, so an abort never
         # discards the up-to-save_every-1 items completed since the last write.
-        save_checkpoint(checkpoint, results)
-    write_task_outputs("intention", results, out_dir, stem)
+        save_rows(checkpoint, results, prior, tag)
+    write_task_outputs("intention", kept_rows(results, prior), out_dir, stem)
 
 
-def pilot_report(model, tasks, script_dir, stem, n_samples, n_full, elapsed, subdir="pilot"):
-    """Print the go/no-go summary for a pilot run: health counters, scores, and projections."""
+def pilot_report(model, tasks, script_dir, stem, n_samples, n_full, elapsed, subdir="pilot",
+                 root=None):
+    """Print the go/no-go summary for a pilot run: health counters, scores, and projections.
+    `root` is where the run's task folders are, when that is not results/<subdir>/ (a sample run)."""
     line = "=" * 68
     print(f"\n{line}\n PILOT REPORT — {model}\n{line}")
 
@@ -1309,7 +1489,8 @@ def pilot_report(model, tasks, script_dir, stem, n_samples, n_full, elapsed, sub
 
     print("\n[scores]")
     for task in tasks:
-        path = os.path.join(script_dir, "results", subdir, task, stem + "_overall.csv")
+        path = os.path.join(root or os.path.join(script_dir, "results", subdir), task,
+                            stem + "_overall.csv")
         if os.path.exists(path):
             for row in pd.read_csv(path).to_dict("records"):
                 print(f"          {row['metric']:<18} {row['score']:.4f}")
@@ -1419,6 +1600,353 @@ def budget_report():
                   "max_tokens first, and only then lower the timeout")
 
 
+# ── The 5% sample rerun (.claude/references/sample10-plan.md § WP6) ───────────────────────────────
+#
+# Everything below is used only by the three sample runners (NEG_Qwen_DeepInfra, NEG_Gemma_DeepInfra,
+# NEG_Deepseek: `*_neg_sample.py`), which refuse to run without --tag sample5 / smoke-sample5. They
+# call the client with the SDK's own retries off (max_retries=0) and make up to SAMPLE_ATTEMPTS
+# attempts here instead, so a row's n_attempts and latency_s are true (script-skeleton.md §4).
+#
+# n_attempts here keeps this core's meaning: every HTTP request the row made, CutRetry's stage calls
+# included — not bbh's, where an answered row made n_attempts + cut_retry + forced_answer calls.
+# prompt_tokens / completion_tokens / reasoning_tokens are already summed over every request that
+# returned usage, so they are what bbh calls billed_*; a resumed failed row adds prior_*.
+
+SAMPLE_ATTEMPTS = 5
+_RUNNER_CONFIG = [None]
+# A reply cut off by the backend rather than by max_tokens: retried, never an answer
+# (provider-gotchas.md § OpenRouter; DeepSeek's documented equivalent).
+INTERRUPTED_FINISH = ("error", "insufficient_system_resource")
+_THINK_TAG = re.compile(r"<\|?\s*/?\s*think\s*\|?>", re.IGNORECASE)
+
+# Present, with these values, on every sample row before its calls fill them. prior_* are filled
+# only on a row that replaced a failed one (fold_prior).
+SAMPLE_ROW_DEFAULTS = {
+    "served_model": None, "reasoning_chars": 0, "think_tag_calls": 0, "attempts_without_usage": 0,
+    "billed_estimated_cost": None, "reasoning_fallback_calls": 0, "cut_retry": False,
+    "forced_answer": False, "halted": None,
+    "prior_failed_runs": 0, **{f"prior_{key}": None for key in PRIOR_SUMS},
+}
+CUT_MARKS = tuple(f"{stage}_{what}" for stage in ("first", "retry", "forced")
+                  for what in ("finish_reason", "completion_tokens", "reasoning_tokens", "latency_s")) + (
+    "first_response", "retry_response", "forced_reasoning_chars")
+
+
+def set_runner_config(config):
+    """A sample runner's own config — route, parameters, ceiling texts. Call before parse_cli: it is
+    written to run_config.json on a first start and a resume under a different one is refused."""
+    _RUNNER_CONFIG[0] = json.loads(json.dumps(config, sort_keys=True))
+
+
+def enable_sample_fields(**constant):
+    """The sample row fields on top of enable_row_fields'; `constant` (the tag, the seed) goes on
+    every row, with `cut_retry_runner` — so a reader can apply sample_row_done to a row alone. Call
+    after set_runner_config."""
+    enable_row_fields()
+    _SAMPLE["on"] = True
+    _SAMPLE["constant"] = dict(constant, cut_retry_runner=is_cut_retry_runner())
+
+
+def require_sample_tag(args):
+    """A sample runner's config is not the one behind any reported number, so its rows must never
+    reach results/<task>/ — refuse every invocation but the sample's."""
+    if args.tag not in SAMPLE_DIRS:
+        raise SystemExit("this runner is for the sample rerun only: --tag sample5 --subsample "
+                         "../sample5.json (or --tag smoke-sample5 with a subset of it)")
+
+
+def row_note(**fields):
+    """Into the sample row in flight, if there is one; a no-op for every other run."""
+    if "cut_retry" in _ROW:
+        _ROW.update(fields)
+
+
+def note_fallback():
+    """A DeepSeek reply whose answer was taken from reasoning_content (content empty, not cut)."""
+    if "reasoning_fallback_calls" in _ROW:
+        _ROW["reasoning_fallback_calls"] += 1
+
+
+def reply_meta(response):
+    """What an OpenAI-compatible response says about itself. Never raises, so a reply with usage
+    but no choices is still billed before anything reads it."""
+    choices = getattr(response, "choices", None) or []
+    message = getattr(choices[0], "message", None) if choices else None
+    reasoning_text = (getattr(message, "reasoning_content", None)
+                      or getattr(message, "reasoning", None))
+    cost = getattr(getattr(response, "usage", None), "estimated_cost", None)   # DeepInfra's dollars
+    return {"usage": usage_from(response),
+            "finish_reason": finish_reason_from(response),
+            "reasoning_tokens": reasoning_from(response),
+            "reasoning_chars": len(reasoning_text) if isinstance(reasoning_text, str) else 0,
+            "think_tag": bool(_THINK_TAG.search(str(getattr(message, "content", None) or ""))),
+            "served_model": str(getattr(response, "model", "") or "") or None,
+            "estimated_cost": cost if isinstance(cost, (int, float)) and not isinstance(cost, bool)
+            else None}
+
+
+def _book(meta):
+    """A returned reply's row fields: reasoning text and <think> tags summed over the row's calls,
+    the model that answered, DeepInfra's estimated_cost summed, a reply without usage counted."""
+    if "reasoning_chars" not in _ROW:
+        return
+    _ROW["reasoning_chars"] += meta["reasoning_chars"]
+    _ROW["think_tag_calls"] += int(meta["think_tag"])
+    if meta["served_model"]:
+        _ROW["served_model"] = meta["served_model"]
+    if meta["estimated_cost"] is not None:
+        _ROW["billed_estimated_cost"] = (_ROW["billed_estimated_cost"] or 0) + meta["estimated_cost"]
+    if not meta["usage"][2]:
+        _ROW["attempts_without_usage"] += 1
+
+
+THINKING_ADVICE = ("The thinking-off config did not hold. Do not resubmit: archive the sample "
+                   "folder, ask the planner, then delete this file — a new run refuses to start "
+                   "while it exists (exit 3, as in bbh, MMLU and DocVQA).")
+
+
+def halt_thinking(detail):
+    """Qwen and Gemma run thinking-off (sample10-plan.md, D1 = B). A reply carrying reasoning —
+    text, a <think> tag or reasoning tokens — means the config did not hold. Exit 3. The row in
+    flight is written failed, its reasoning on it, `halted: THINKING`; the marker is never cleared
+    by a new run, which refuses to start while it exists (_check_sample_start)."""
+    _halt("THINKING", "THINKING_HALT.txt", detail, THINKING_ADVICE, code=3)
+
+
+def sample_call(request, read, sent, stage, model, script_dir, thinking_off=False, sleep=0.0,
+                max_attempts=SAMPLE_ATTEMPTS):
+    """One stage of a sample row: up to `max_attempts` HTTP requests, each with the whole watchdog
+    ceiling. `request(sent, stage)` makes the call; `read(response, stage)` returns (answer,
+    handback) — what scores, and what CutRetry hands back if the reply was cut (the visible text, or
+    DeepSeek's reasoning_content). An exception, an empty reply or a backend-interrupted one is
+    retried; a reply cut at max_tokens is returned as it is, for CutRetry to judge. Returns a dict,
+    or None when every attempt failed."""
+    for attempt in range(max_attempts):
+        rearm_call_timeout()
+        try:
+            started = time.monotonic()
+            response = request(sent, stage)
+            latency = round(time.monotonic() - started, 3)
+        except Exception as error:
+            record_error()
+            print(f"[{model}] {stage}: API error ({attempt + 1}/{max_attempts}): "
+                  f"{type(error).__name__}: {error}", flush=True)
+            halt_on_billing(error, model, script_dir)
+            if attempt + 1 < max_attempts:
+                backoff_sleep(retry_delay(error, attempt=attempt))
+            continue
+        meta = reply_meta(response)
+        _book(meta)
+        prompt, completion, seen = meta["usage"]
+        finish, reasoning = meta["finish_reason"], meta["reasoning_tokens"]
+        if thinking_off and (meta["reasoning_chars"] or meta["think_tag"] or (reasoning or 0) > 0):
+            record_usage(prompt, completion, seen, finish, reasoning)
+            halt_thinking(f"{stage} call: reasoning_content {meta['reasoning_chars']} chars, "
+                          f"<think> tag {meta['think_tag']}, reasoning_tokens {reasoning}")
+        try:
+            answer, handback = read(response, stage)
+        except Exception as error:          # no choices: billed above, nothing to read
+            print(f"[{model}] {stage}: unreadable reply: {type(error).__name__}: {error}", flush=True)
+            answer, handback = "", ""
+        answer, handback = (answer or "").strip(), (handback or "").strip()
+        if finish in INTERRUPTED_FINISH or not (answer or (finish == "length" and handback)):
+            record_usage(prompt, completion, seen, finish, reasoning)
+            record_empty()
+            print(f"[{model}] {stage}: empty or interrupted reply ({attempt + 1}/{max_attempts}), "
+                  f"finish_reason={finish}, retrying", flush=True)
+            if attempt + 1 < max_attempts:
+                backoff_sleep(5)
+            continue
+        record_call(prompt, completion, seen, finish_reason=finish, reasoning_tokens=reasoning,
+                    latency_s=latency)
+        if sleep:
+            # Outside the watchdog: a reply that landed just under the ceiling must not be killed
+            # by the pacing after it, then called and billed again.
+            backoff_sleep(sleep)
+        return {"answer": answer, "handback": handback, "finish_reason": finish,
+                "completion_tokens": completion if seen else None, "reasoning_tokens": reasoning,
+                "reasoning_chars": meta["reasoning_chars"], "latency_s": latency}
+    print(f"[{model}] {stage}: all {max_attempts} attempts failed, giving up on this item", flush=True)
+    return None
+
+
+class CutRetry:
+    """What a sample row whose reply hits the output cap gets — the user's rule of 2026-11-13
+    ("让他第二次重新跑的时候，不要超出这个思考的上限…如果说他就是不受约束，那就直接回答"), as
+    plan_eval_core.CutRetry and bbh_eval_core.CutRetry do it (prompt-ceiling.md):
+
+    1. **The call as configured**, the runner's prompt ceiling as a second system message, after the
+       core's own (PlanBench's placement; this core's prompts all lead with a system message). A
+       reply that ends any way but `length` is the row's answer.
+    2. **Cut at the cap: called again, fresh**, with `retry_ceiling` in its place. The row carries
+       `cut_retry: true` and `first_*`, `first_response` being the cut call's text.
+    3. **Cut again, with something to hand back: the forced answer.** The handback goes back as an
+       assistant turn, then `force_prompt`, in a call the runner caps at `answer_max`. The row
+       carries `forced_answer: true`, `retry_*` and `forced_*`; its `finish_reason` is the forced
+       call's.
+
+    `stage_call(sent, stage)` is sample_call for one stage ("first", "retry", "forced"). Each stage
+    gets its own attempts and its own watchdog ceiling. The marks describe the call that produced
+    the row's answer: a parse re-call (call_and_parse) starts them afresh, while tokens and
+    n_attempts keep summing over every request."""
+
+    def __init__(self, ceiling, retry_ceiling, force_prompt, answer_max):
+        self.ceiling, self.retry_ceiling = ceiling, retry_ceiling
+        self.force_prompt, self.answer_max = force_prompt, answer_max
+
+    @staticmethod
+    def with_system(messages, text):
+        """After a leading system message if there is one, else first; the rest stays untouched."""
+        head = 1 if messages and messages[0].get("role") == "system" else 0
+        return messages[:head] + [{"role": "system", "content": text}] + messages[head:]
+
+    def config(self, **forced_extra):
+        """What this adds to the runner's config, and so to run_config.json."""
+        return {"prompt_ceiling": self.ceiling,
+                "cut_retry": {"prompt": self.retry_ceiling, "when": "the first call ends at length"},
+                "forced_answer": dict({"prompt": self.force_prompt, "max_tokens": self.answer_max,
+                                       "when": "the second call also ends at length, with text to "
+                                               "hand back"}, **forced_extra)}
+
+    def __call__(self, messages, stage_call, model=""):
+        for key in CUT_MARKS:
+            _ROW.pop(key, None)
+        row_note(cut_retry=False, forced_answer=False)
+        first = stage_call(self.with_system(messages, self.ceiling), "first")
+        if first is None or first["finish_reason"] != "length":
+            return None if first is None else first["answer"]
+        row_note(cut_retry=True, first_finish_reason=first["finish_reason"],
+                  first_completion_tokens=first["completion_tokens"],
+                  first_reasoning_tokens=first["reasoning_tokens"],
+                  first_latency_s=first["latency_s"], first_response=first["answer"])
+        print(f"[{model}] reply reached the cap ({first['completion_tokens']} tokens): called "
+              f"again with the retry ceiling", flush=True)
+        retry_sent = self.with_system(messages, self.retry_ceiling)
+        second = stage_call(retry_sent, "retry")
+        if second is None:
+            return None
+        row_note(retry_finish_reason=second["finish_reason"],
+                  retry_completion_tokens=second["completion_tokens"],
+                  retry_reasoning_tokens=second["reasoning_tokens"],
+                  retry_latency_s=second["latency_s"])
+        if second["finish_reason"] != "length" or not second["handback"]:
+            return second["answer"]
+        row_note(retry_response=second["answer"])
+        print(f"[{model}] retry reached the cap too ({second['completion_tokens']} tokens): forced "
+              f"answer", flush=True)
+        third = stage_call(retry_sent + [{"role": "assistant", "content": second["handback"]},
+                                         {"role": "user", "content": self.force_prompt}], "forced")
+        if third is None:
+            return None
+        row_note(forced_answer=True, forced_finish_reason=third["finish_reason"],
+                  forced_completion_tokens=third["completion_tokens"],
+                  forced_reasoning_tokens=third["reasoning_tokens"],
+                  forced_reasoning_chars=third["reasoning_chars"],
+                  forced_latency_s=third["latency_s"])
+        print(f"[{model}] forced answer: {third['completion_tokens']} tokens, "
+              f"finish={third['finish_reason']}", flush=True)
+        return third["answer"]
+
+
+def negotiate_sample(client, model, wanted, args, script_dir, fixed=None, required=None):
+    """negotiate() for a sample runner, which then refuses to run unless every `required` parameter
+    was accepted as asked, and refuses to resume a tag whose first start accepted something else.
+    The accepted set is written to <sample folder>/negotiated_params.json."""
+    print(f"negotiating parameter surface for {model} ...", flush=True)
+    try:
+        # The probe writes no row, so it keeps the SDK's own retries: a transient 5xx here would
+        # otherwise end the job before the first item.
+        params, notes = negotiate(client.with_options(max_retries=2), model, wanted, fixed=fixed)
+    except Exception as error:
+        halt_on_billing(error, model, script_dir)
+        raise
+    print(f"  accepted: {params}" + (f"  [{'; '.join(notes)}]" if notes else ""), flush=True)
+    wrong = {key: params.get(key) for key, value in (required or {}).items()
+             if params.get(key) != value}
+    if wrong:
+        raise SystemExit(f"{model}: required parameters not accepted as asked — got {wrong}, asked "
+                         f"{required}. The settled config cannot run; not starting.")
+    root = tag_root(script_dir, args.tag)
+    os.makedirs(root, exist_ok=True)
+    path = os.path.join(root, "negotiated_params.json")
+    if os.path.exists(path):
+        with open(path, encoding="utf-8") as handle:
+            first = json.load(handle).get("accepted")
+        if first != params:
+            raise SystemExit(f"{os.path.basename(root)} started with {first}, the provider now "
+                             f"accepts {params}; archive the folder before rerunning.")
+    with open(path, "w") as handle:
+        json.dump({"model": model, "asked": wanted, "accepted": params, "fixed": fixed,
+                   "notes": notes}, handle, indent=2)
+    return params
+
+
+def is_thinking_row(row):
+    """A row whose calls came back with reasoning: text, a <think> tag, or reasoning tokens."""
+    return any((row.get(k) or 0) > 0 for k in ("reasoning_chars", "think_tag_calls",
+                                               "reasoning_tokens"))
+
+
+def forced_odd(row):
+    """A forced answer that filled its own cap or reasoned again (bbh's `forced_odd`): the one
+    thing a forced answer may not do. Done — resume does not call it — but read before scoring."""
+    return bool(row.get("forced_answer") and (row.get("finish_reason") == "length"
+                                              or row.get("forced_reasoning_chars")
+                                              or row.get("forced_reasoning_tokens")))
+
+
+def sample_thinking_rows(root, stem, tasks=("desire", "belief", "intention")):
+    """The stored rows of a sample folder that show thinking, for a thinking-off runner."""
+    found = []
+    for task in tasks:
+        found += [r for r in load_checkpoint(os.path.join(root, task, stem + ".jsonl"))[1]
+                  if is_thinking_row(r)]
+    return found
+
+
+def sample_audit(root, tasks, stem, data, thinking_off=False):
+    """What a sample run left on disk, per task, against the rows the dialogues define. Returns the
+    exit code, the plan's convention (bbh, MMLU, DocVQA): 3 — a thinking-off run holds a row that
+    thought (the halt stops it first; this is the backstop); 1 — a task is short, or holds failed or
+    unfinished rows (unfinished: a CutRetry runner's only, sample_row_done): resubmit, resume calls
+    exactly those; 2 — a forced answer filled its cap or reasoned again: read those rows; else 0.
+    A row of a runner without CutRetry that ended at max_tokens is done; the `length` column shows it."""
+    expected = {"desire": 2 * len(data), "belief": 2 * len(data),
+                "intention": sum(1 if s["utterance2_intent"] == "None" else 2 for s in data)}
+    short = failed = unfinished = odd = thinking = 0
+    print("\n[sample audit]  task       rows/expected  failed  unfinished  length  no-parse  "
+          "cut_retry  forced  forced-odd  thinking")
+    for task in tasks:
+        _, rows = load_checkpoint(os.path.join(root, task, stem + ".jsonl"))
+        n_failed = sum(1 for r in rows if not str(r.get("raw_response") or "").strip())
+        n_unfinished = sum(1 for r in rows if not sample_row_done(r)) - n_failed
+        n_odd = sum(1 for r in rows if forced_odd(r))
+        n_thinking = sum(1 for r in rows if is_thinking_row(r)) if thinking_off else 0
+        print(f"                {task:<10} {len(rows):>5}/{expected[task]:<7} {n_failed:>6} "
+              f"{n_unfinished:>11} {sum(1 for r in rows if r.get('finish_reason') == 'length'):>7} "
+              f"{sum(1 for r in rows if not r.get('parse_ok')):>9} "
+              f"{sum(1 for r in rows if r.get('cut_retry')):>10} "
+              f"{sum(1 for r in rows if r.get('forced_answer')):>7} {n_odd:>11} {n_thinking:>9}")
+        short += len(rows) != expected[task]
+        failed, unfinished = failed + n_failed, unfinished + n_unfinished
+        odd, thinking = odd + n_odd, thinking + n_thinking
+    if thinking:
+        print(f"  exit 3: THINKING CAME BACK ON in {thinking} row(s) — do not resubmit; archive the "
+              f"folder and ask the planner", flush=True)
+        return 3
+    if short or failed or unfinished:
+        print(f"  exit 1: {failed} failed and {unfinished} unfinished row(s), {short} short task(s) — "
+              f"resubmit the same command; resume calls exactly those, keeping their history",
+              flush=True)
+        return 1
+    if odd:
+        print(f"  exit 2: {odd} forced answer(s) filled their cap or reasoned again — read them "
+              f"before scoring", flush=True)
+        return 2
+    print("  complete: every row present and answered", flush=True)
+    return 0
+
+
 def parse_cli(default_model, script_file):
     """The command line every runner shares, parsed and validated.
 
@@ -1442,20 +1970,38 @@ def parse_cli(default_model, script_file):
     parser.add_argument("--pilot-seed", type=int, default=42)
     # Criteria 4 and 5 (.claude/references/evaluation-criteria.md): repeats and perturbations run
     # on a committed subsample and write to results/<tag>/, never into the main checkpoint.
-    parser.add_argument("--tag", help="write to results/<tag>/: rep1..rep5, perturb-<name>, smoke-*")
+    parser.add_argument("--tag", help="write to results/<tag>/: rep1..rep5, perturb-<name>, smoke-*; "
+                                      "sample5 writes results_sample5/ (smoke-sample5: smoke_sample5/)")
     parser.add_argument("--subsample", help="JSON file whose dialogue_ids this run is limited to")
     parser.add_argument("--perturb", choices=["shuffle", "paraphrase"])
     parser.add_argument("--perturb-seed", type=int, default=42)
     args = parser.parse_args()
+    if args.tag in SAMPLE_DIRS:
+        # The sample rerun's exit codes are bbh's: 1 fix and resubmit, 2 read the forced answers, 3
+        # thinking came back. So every refusal below — a resume under another config, rows without
+        # run_config.json, the wrong subsample — exits 1, as bbh's SystemExit(msg) does; only
+        # argparse's own usage errors, in parse_args above, keep its 2. Every other tag: unchanged.
+        def refuse(message):
+            parser.print_usage(sys.stderr)
+            raise SystemExit(f"{parser.prog}: error: {message}")
+        parser.error = refuse
     if not 0 <= args.shard < args.total_shards:
         parser.error("--shard must be in [0, --total-shards)")
     if args.pilot and not 0 < args.pilot_frac <= 1:
         parser.error("--pilot-frac must be in (0, 1]")
     # An allow-list, not a deny-list: "shard0of5", "full" or "desire" would name another run's
     # record files or land inside the main results/<task>/ folders.
+    # sample5 is the 5% sample rerun (sample10-plan.md, the user's rule of 2026-11-30), which writes
+    # beside results/, not in it (SAMPLE_DIRS); smoke-sample5, already a smoke-<name>, is its smoke.
     if args.tag is not None and not re.fullmatch(
-            r"rep[1-9][0-9]*|perturb-(shuffle|paraphrase)|smoke-[A-Za-z0-9_-]+", args.tag):
-        parser.error("--tag must be rep<N>, perturb-shuffle, perturb-paraphrase or smoke-<name>")
+            r"rep[1-9][0-9]*|perturb-(shuffle|paraphrase)|smoke-[A-Za-z0-9_-]+|sample5", args.tag):
+        parser.error("--tag must be rep<N>, perturb-shuffle, perturb-paraphrase, sample5 or "
+                     "smoke-<name>")
+    # Only a sample runner (*_neg_sample.py, which registers its config first) may write a sample
+    # folder: a legacy runner under --tag sample5 would fill NEG_Deepseek/results_sample5/ with
+    # deepseek-reasoner rows at the reported config.
+    if args.tag in SAMPLE_DIRS and _RUNNER_CONFIG[0] is None:
+        parser.error(f"--tag {args.tag} is the sample rerun's: only a *_neg_sample.py runner takes it")
     if (args.subsample or args.perturb) and not args.tag:
         parser.error("--subsample and --perturb need --tag: they must never write the main results")
     if args.tag and not args.subsample:
@@ -1480,6 +2026,8 @@ def parse_cli(default_model, script_file):
         if not wanted or missing or len(set(wanted)) != len(wanted):
             parser.error(f"--subsample {args.subsample}: {len(wanted)} ids, {len(missing)} not in the "
                          f"data, {len(wanted) - len(set(wanted))} duplicated")
+        if args.tag in SAMPLE_DIRS:
+            _check_sample_subsample(parser, args, wanted, benchmark_root)
     if args.tag and args.total_shards > 1:
         # Shards of one tag write _shardNofM checkpoints beside each other with the same uids, and
         # an analysis globbing results/<tag>/<task>/ would count them twice. 300 rows need none.
@@ -1489,8 +2037,49 @@ def parse_cli(default_model, script_file):
     _RUN_CONTEXT["tag"] = args.tag
     PERTURB["name"], PERTURB["seed"] = args.perturb, args.perturb_seed
     if args.tag:
-        _check_tag_config(parser, args, os.path.join(script_dir, "results", args.tag))
+        _check_tag_config(parser, args, tag_root(script_dir, args.tag))
+    if args.tag in SAMPLE_DIRS:
+        _check_sample_start(args, script_dir)
     return args
+
+
+def _check_sample_start(args, script_dir):
+    """Exit 3 before any call while a thinking-off sample run is known to have thought: its
+    THINKING_HALT marker exists (never cleared by a new run), or — the marker deleted without the
+    rows being archived — a stored row shows thinking, in which case the marker is written again.
+    bbh_eval_core.sample_main does the same."""
+    marker = os.path.join(script_dir, f"{args.tag}_THINKING_HALT.txt")
+    if os.path.exists(marker):
+        print(f"{marker} exists: an earlier run came back thinking on a route where it must not. "
+              "Read it, archive the sample folder, and delete the marker first.", flush=True)
+        raise SystemExit(3)
+    if not (_RUNNER_CONFIG[0] or {}).get("thinking_off"):
+        return
+    rows = sample_thinking_rows(tag_root(script_dir, args.tag), model_slug(args.model))
+    if rows:
+        _RUN_CONTEXT["model"], _RUN_CONTEXT["script_dir"] = args.model, script_dir
+        _halt("THINKING", "THINKING_HALT.txt",
+              f"{len(rows)} stored row(s) show thinking, e.g. {rows[0]['uid']}: reasoning_chars "
+              f"{rows[0].get('reasoning_chars')}, think_tag_calls {rows[0].get('think_tag_calls')}, "
+              f"reasoning_tokens {rows[0].get('reasoning_tokens')}", THINKING_ADVICE, code=3)
+
+
+def _check_sample_subsample(parser, args, wanted, benchmark_root):
+    """sample5 runs sample5.json and nothing else, so its folder can only ever hold the sample; its
+    smoke runs a subset of it, so a smoke row is always a row the real run will also make."""
+    sample_file = os.path.join(benchmark_root, "sample5.json")
+    if args.tag == "sample5":
+        if os.path.realpath(args.subsample) != os.path.realpath(sample_file):
+            parser.error(f"--tag sample5 runs {sample_file} only, not {args.subsample}")
+        return
+    try:
+        with open(sample_file, encoding="utf-8") as handle:
+            sample = set(json.load(handle)["dialogue_ids"])
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        parser.error(f"{sample_file}: {type(error).__name__}: {error}")
+    outside = [d for d in wanted if d not in sample]
+    if outside:
+        parser.error(f"--tag {args.tag}: {len(outside)} ids are not in sample5.json, e.g. {outside[:3]}")
 
 
 def _check_tag_config(parser, args, tag_dir):
@@ -1504,17 +2093,24 @@ def _check_tag_config(parser, args, tag_dir):
     args.tag_config = {"tag": args.tag, "model": args.model, "perturb": args.perturb,
                        "perturb_seed": args.perturb_seed, "subsample": args.subsample,
                        "subsample_md5": subsample_md5, "prompt_fingerprint": prompt_fingerprint()}
+    # A sample runner's own config — client route, parameters, the prompt ceiling it adds to the
+    # core's prompts — is not in the fingerprint, so it is compared too. Absent for every other run.
+    if _RUNNER_CONFIG[0] is not None:
+        args.tag_config["runner_config"] = _RUNNER_CONFIG[0]
+    where = os.path.relpath(tag_dir, os.path.dirname(os.path.dirname(tag_dir))
+                            if args.tag not in SAMPLE_DIRS else os.path.dirname(tag_dir))
     config_path = os.path.join(tag_dir, "run_config.json")
     if os.path.exists(config_path):
         with open(config_path, encoding="utf-8") as handle:
             stored = json.load(handle)
         changed = sorted(k for k in ("model", "perturb", "perturb_seed", "subsample_md5",
-                                     "prompt_fingerprint") if stored.get(k) != args.tag_config[k])
+                                     "prompt_fingerprint", "runner_config")
+                         if stored.get(k) != args.tag_config.get(k))
         if changed:
-            parser.error(f"results/{args.tag} was started with a different {', '.join(changed)}; "
+            parser.error(f"{where} was started with a different {', '.join(changed)}; "
                          "archive it (results_archive_<what>_<UTC>) before rerunning")
     elif glob.glob(os.path.join(tag_dir, "**", "*.jsonl"), recursive=True):
-        parser.error(f"results/{args.tag} holds rows but no run_config.json, so what produced "
+        parser.error(f"{where} holds rows but no run_config.json, so what produced "
                      "them is unknown; archive it before rerunning")
 
 
@@ -1559,7 +2155,7 @@ def run_cli(call_api, default_model, script_file):
     if args.tag:
         # What produced the rows, beside them, so a tagged directory audits without the command
         # line that made it. parse_cli has already refused a resume under a different config.
-        tag_dir = os.path.join(script_dir, "results", args.tag)
+        tag_dir = tag_root(script_dir, args.tag)
         config_path = os.path.join(tag_dir, "run_config.json")
         if os.path.exists(config_path):
             print(f"[{args.tag}] resuming under the configuration it started with", flush=True)
@@ -1573,6 +2169,11 @@ def run_cli(call_api, default_model, script_file):
     # model's own folder, and drop any marker left by a previous run rather than inheriting it.
     set_run_context(args.model, script_dir)
     clear_stale_halt_markers(script_dir)
+    if args.tag in SAMPLE_DIRS:
+        # SLURM ends a job (wall clock, scancel) with SIGTERM, whose default skips every `finally`.
+        # As SystemExit(143) the row in flight is written (call_for_row) and the file saved. Not
+        # yet seen to fire on Quest (quest-cluster.md), so --save-every 1 stays the real guard.
+        signal.signal(signal.SIGTERM, lambda signum, frame: sys.exit(143))
 
     tasks = ["desire", "belief", "intention"] if args.task == "all" else [args.task]
     started = time.time()
@@ -1586,8 +2187,9 @@ def run_cli(call_api, default_model, script_file):
     tag = f"_shard{args.shard}of{args.total_shards}" if args.total_shards > 1 else ""
     stem = model_slug(args.model) + tag
     if args.task == "all":
-        results_root = os.path.join(script_dir, "results",
-                                    args.tag or ("pilot" if args.pilot else ""))
+        results_root = (tag_root(script_dir, args.tag) if args.tag in SAMPLE_DIRS else
+                        os.path.join(script_dir, "results",
+                                     args.tag or ("pilot" if args.pilot else "")))
         summary = []
         for task in ("desire", "belief", "intention"):
             path = os.path.join(results_root, task, stem + "_overall.csv")
@@ -1598,7 +2200,11 @@ def run_cli(call_api, default_model, script_file):
 
     if args.pilot or args.tag:
         pilot_report(args.model, tasks, script_dir, stem, len(data), n_full, elapsed,
-                     subdir=args.tag or "pilot")
+                     subdir=args.tag or "pilot",
+                     root=tag_root(script_dir, args.tag) if args.tag in SAMPLE_DIRS else None)
+        if args.tag in SAMPLE_DIRS:
+            sys.exit(sample_audit(tag_root(script_dir, args.tag), tasks, stem, data,
+                                  thinking_off=bool((_RUNNER_CONFIG[0] or {}).get("thinking_off"))))
     else:
         # A full run is the largest sample of provider behaviour this benchmark ever takes. Print
         # the same budget block so the next run's max_tokens and timeout can be set from it rather

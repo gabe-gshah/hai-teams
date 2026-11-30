@@ -10,6 +10,13 @@
 Every one of these has cost a debugging cycle, and most fail with **HTTP 200 and no exception** —
 the run looks complete while scoring 0.
 
+**An unset key sends the OpenAI key to another provider.** `OpenAI(api_key=os.getenv("DEEPSEEK_API_KEY"),
+base_url=...)` with that key missing falls back to `OPENAI_API_KEY` (openai 3.x) and sends it to
+DeepSeek, DeepInfra or OpenRouter before the 401 stops the run (reviewer, 2026-11-30). DocVQA's
+`core.require_key`, EmoBench's and NegotiationToM's sample runners refuse first. The bbh and MMLU
+runners still use `os.getenv`, because their tests strip every key. Until they are changed, check
+the key **names** in each benchmark's Quest `.env` before a submit.
+
 | Provider | Client | Must do |
 |---|---|---|
 | OpenAI `gpt-4o-mini` | `openai.OpenAI` | baseline |
@@ -149,8 +156,9 @@ the balance: `GET https://openrouter.ai/api/v1/credits` (`total_credits`, `total
 balance manually or setup top-up"** (`invalid_request_error`, no code) — none of the older
 signatures. PlanBench's Qwen full run met it 2026-11-15 and stopped only at `FAILURE_HALT`, 10 rows
 × 5 attempts a shard, 45 rows written empty (retried on resume). `"positive balance"` is in
-`plan_eval_core.py`'s `BILLING_SIGNATURES` from then; **`neg_eval_core.py`, `judge_core.py` and
-`aware_eval_core.py` still lack it** — add it before their next DeepInfra run (Gemma, Qwen). DeepSeek's
+`plan_eval_core.py`'s `BILLING_SIGNATURES` from then, and `neg_eval_core.py`'s from 2026-11-30 (the
+sample rerun); **`judge_core.py` and `aware_eval_core.py` still lack it** — add it before their next
+DeepInfra run (Gemma, Qwen). DeepSeek's
 balance: `GET https://api.deepseek.com/user/balance` (`total_balance`, `is_available`).
 
 **DeepInfra also answers `429` "Model busy, retry later" (`engine_overloaded`) when the model is loaded.**
