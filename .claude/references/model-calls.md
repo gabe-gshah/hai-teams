@@ -94,8 +94,8 @@ Probed 2026-11-04, `temperature=0`, the project's existing key:
   (2026-11-18); whether it reports one with thinking on is unestablished. So a missing count is no
   evidence thinking stayed off — a thinking-off check reads the reasoning text and `<think>` tags.
 - **Price $0.10/M in, $0.15/M out** (the call's `usage.estimated_cost` and the dashboard agree;
-  Together's was $0.17/$0.25). `PRICES` in `criteria_report.py` has only the `@together` label —
-  add `qwen3.5-9b@deepinfra` with the first priced run.
+  Together's was $0.17/$0.25). `PRICES` in `criteria_report.py` carries both labels, `qwen3.5-9b@deepinfra` from
+  2026-11-30 (read that day, `PRICE_READ_ON`).
 
 ## `gemini-3.5-flash-lite` — two routes, both probed; **OpenRouter is the settled one**
 

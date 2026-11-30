@@ -55,7 +55,13 @@ PRICES = {
     "qwen3.5-9b@together": ((0.17, 0.25), "Together /v1/models"),
     "gemma-4-31b-it@deepinfra": ((0.20, 0.40), "DeepInfra /models/google/gemma-4-31B-it"),
     "deepseek-flash@deepseek": (deepseek_price, "api-docs.deepseek.com pricing: 0.30/1.20 peak, half off-peak"),
+    "qwen3.5-9b@deepinfra": ((0.10, 0.15), "model-calls.md: DeepInfra's usage.estimated_cost and dashboard agree"),
 }
+
+# A label read on another day than PRICE_READ. usage_criteria() still stamps PRICE_READ on every
+# label; sample10_report.py reads this first. Added 2026-11-30 with the sample rerun's one new price:
+# model-calls.md's figure, and the smoke rows' usage.estimated_cost of 2026-11-15 and 11-30 equal it.
+PRICE_READ_ON = {"qwen3.5-9b@deepinfra": "2026-11-30"}
 
 # model folder -> price label, for the folders this script reads. An unlisted folder is refused
 # rather than priced by guess.
@@ -64,6 +70,27 @@ FOLDER_PRICE = {
     "NEG_Gemini_Flash3.5lite_OpenRouter": "gemini-3.5-flash-lite@openrouter",
     "EMO_GPT_5.6_Luna": "gpt-5.6-luna@openai",
     "EMO_Gemini_Flash3.5lite_OpenRouter": "gemini-3.5-flash-lite@openrouter",
+    # The sample rerun's folders (sample10-plan.md, WP7; NegotiationToM's as WP6 named them,
+    # 2026-11-30), priced for sample10_report.py, which also refuses a folder whose rows name another
+    # model or route. This script reads none of the BBH, MMLU or DocVQA ones. The Deepseek folders are
+    # not here: their results/ is deepseek-reasoner's run, so their sample directories are priced by
+    # sample10_report.SAMPLE_PRICE, keyed by (folder, sample).
+    "BBH_GPT_5.6_Luna": "gpt-5.6-luna@openai",
+    "BBH_Gemini_Flash3.5lite_OpenRouter": "gemini-3.5-flash-lite@openrouter",
+    "BBH_Qwen_DeepInfra": "qwen3.5-9b@deepinfra",
+    "BBH_Gemma_DeepInfra": "gemma-4-31b-it@deepinfra",
+    "MMLU_GPT_5.6_Luna": "gpt-5.6-luna@openai",
+    "MMLU_Gemini_Flash3.5lite_OpenRouter": "gemini-3.5-flash-lite@openrouter",
+    "MMLU_Qwen_DeepInfra": "qwen3.5-9b@deepinfra",
+    "MMLU_Gemma_DeepInfra": "gemma-4-31b-it@deepinfra",
+    "DOCVQA_GPT_5.6_Luna": "gpt-5.6-luna@openai",
+    "DOCVQA_Gemini_Flash3.5lite_OpenRouter": "gemini-3.5-flash-lite@openrouter",
+    "DOCVQA_Qwen_DeepInfra": "qwen3.5-9b@deepinfra",
+    "DOCVQA_Gemma_DeepInfra": "gemma-4-31b-it@deepinfra",
+    "EMO_Qwen_DeepInfra": "qwen3.5-9b@deepinfra",
+    "EMO_Gemma_DeepInfra": "gemma-4-31b-it@deepinfra",
+    "NEG_Qwen_DeepInfra": "qwen3.5-9b@deepinfra",
+    "NEG_Gemma_DeepInfra": "gemma-4-31b-it@deepinfra",
 }
 
 # Without these on every row, criteria 1-3 and 6 cannot be computed (evaluation-criteria.md).

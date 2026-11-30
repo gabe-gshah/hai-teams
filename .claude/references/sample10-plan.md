@@ -7,11 +7,11 @@
 Requested by the user, 2026-11-06. **Fraction changed by the user, 2026-11-30: 5% for the large
 benchmarks (BBH, MMLU, DocVQA, NegotiationToM), 10% for EmoBench** ("大的用 5%，小的用 10%"). The 5%
 files are `sample5.json` (`build_sample10.py --name sample5`). `sample10.json` stays,
-byte-identical, but is not run. **Status, 2026-11-19: BBH, MMLU and DocVQA written and reviewed
-`safe-to-run` for sample10**; they now need the sample5 switch (WP4b), then the user's verification
-(WP9). WP1–WP4 and their WP8 done; nothing is
-on Quest. Open with the user: MMLU's scorer gives `Final Answer: <B>` 0 ([mmlu.md](benchmarks/tasks/mmlu.md)).
-EmoBench, NegotiationToM and the report (WP5, WP6, WP7) not started.
+byte-identical, but is not run. **Status, 2026-11-30: WP1–WP7 written and reviewed, waiting for
+the user's verification (WP9).** Commits: `9c9a6d2e` WP4b, `efbaf5cc` WP5, `576f0079` WP6, WP7 next.
+Nothing is on Quest. The projection from smoke rows (`sample10_report.py --project`, rough) is about
+$1.97 for all 21 runs at DeepSeek's peak price and $1.48 off-peak. Open with the user: MMLU's scorer
+gives `Final Answer: <B>` 0 ([mmlu.md](benchmarks/tasks/mmlu.md)).
 
 **Decided by the user, 2026-11-15:** fraction **10%**; D1 = **B, today's settled config**; D2 =
 **DeepInfra for Qwen and Gemma**. What B means for each model, as the runners must set it:

@@ -15,12 +15,19 @@ runner. NegotiationToM's core writes them for any runner that calls `enable_row_
 because they leave the SDK's own retries on and their `n_attempts` would undercount. AwareBench's
 core writes them for all five of its runners, and its full run (2026-10-12) has them on every
 row — the first benchmark where criteria 1–3 and 6 exist for all five models. Since then the
-10% sample runners of bbh, MMLU and DocVQA ([sample10-plan.md](sample10-plan.md)) write them and
-the billed ledger below — written 2026-11-15, not yet run. No other runner writes them. Rows already on disk therefore **cannot** produce
+sample-rerun runners ([sample10-plan.md](sample10-plan.md)) write them: bbh, MMLU and DocVQA (5%)
+and EmoBench (10%) with the billed ledger below, and NegotiationToM's Qwen, Gemma and Deepseek
+sample runners (5%) through `enable_row_fields()`, their tokens already summed over every billed
+request plus `prior_*` (no `billed_*` copies). Written 2026-11-15 and 2026-11-30, not yet run. No other runner writes them. Rows already on disk therefore **cannot** produce
 criteria 1–3 per item. A run made before a runner was updated says so; it does not get an estimate.
 Criteria 1, 2, 3 and 6 are computed on every benchmark by one function and one price table,
 `usage_criteria()` and `PRICES` in `.claude/scripts/criteria_report.py` — how to run it:
 [criteria-runs.md](criteria-runs.md) § Analysing it.
+
+**On a sample**, `.claude/scripts/sample10_report.py` writes `Results/sample10_estimates.csv`, labelled
+as estimates. Totals scale by N_s divided by the rows present in s, and rates never scale. A stratum
+with no rows blanks every benchmark-level figure. `--project` costs smoke rows before a run. The
+rules are in its docstring and the test is `test_sample10_report.py`.
 
 ## The six
 
