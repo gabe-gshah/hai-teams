@@ -1,4 +1,6 @@
-<!-- size-budget: 6000 -->
+<!-- size-budget: 9500 -->
+<!-- Raised from 6000 on 2026-11-30 for § The 10% sample rerun, which holds what is EmoBench's own
+     about it; WP11 of sample10-plan.md trims it once the run is recorded. -->
 # EmoBench — benchmark card
 
 Affect management. Upstream `Sahandfer/EmoBench`. No LLM judge — multiple-choice accuracy. Six
@@ -17,14 +19,17 @@ providers have results.
 EmoBench/
 ├── EMO_{Gemini_Flash2.5,Gemma,Qwen,Deepseek,XAI}/  <provider>_emo_eval.py · run_emobench.sh · results/
 ├── EMO_Gemini_Flash3.5lite_{Google,OpenRouter}/    two routes to one model, written 2026-08-22
+├── EMO_{Qwen,Gemma}_DeepInfra/             the 10% sample's Qwen and Gemma only (below)
 ├── OpenAI_result/                          the sixth provider, named differently
 ├── data/EA.jsonl · data/EU.jsonl           the two tasks
+├── emo_sample_core.py · sample10.json · test_emo_sample10.py    the 10% sample only
 ├── src/ · Output template/                 vendored upstream, and the result templates
 └── EMO_SCRIPT.md
 ```
 
-There is no shared core module here — each runner is self-contained, so unlike NegotiationToM a
-runner can be transferred alone.
+There is no shared core for the full runs — each legacy runner is self-contained, so unlike
+NegotiationToM it can be transferred alone. The sample runners are the exception: they import
+`emo_sample_core.py` and travel with it.
 
 ## Expected counts
 
@@ -61,6 +66,48 @@ reported number came from is on the workbooks' `Provenance` sheet.
 `--task all --save-every 20` under `--partition=long`, `--time=24:00:00`, 8 GB.
 
 Stability and robustness runs (`run_criteria.sh`, `results_<tag>/`): [criteria-runs.md](../../criteria-runs.md).
+
+## The 10% sample rerun — written 2026-11-30, not submitted
+
+Criteria 1, 2, 3 and 6 for four models on 41 of the 400 English items (`sample10.json`; 10% for
+EmoBench, the user, 2026-11-30). GPT's come from its full run. Method:
+[sample10-plan.md](../../sample10-plan.md). **Today's settled config (D1 = B), not the one behind
+the reported numbers**, so accuracy may drift from the workbook.
+
+| Model | Folder | Runner | Config |
+|---|---|---|---|
+| Gemini | `EMO_Gemini_Flash3.5lite_OpenRouter`, beside the legacy runner | `gemini35lite_or_emo_sample.py` | effort `minimal`, `max_tokens=2048`, seed 42 (also the reported run's) |
+| Qwen | `EMO_Qwen_DeepInfra` (new; `EMO_Qwen` untouched) | `qwen_di_emo_sample.py` | reasoning off, `temperature=0`, `max_tokens=8192`, seed 42, ceiling + CutRetry |
+| Gemma | `EMO_Gemma_DeepInfra` (new; `EMO_Gemma` untouched) | `gemma_di_emo_sample.py` | no reasoning parameter, `temperature=0`, `max_tokens=4096`, seed 42 |
+| Deepseek | `EMO_Deepseek`, beside the legacy runner | `deepseek_emo_sample.py` | `deepseek-flash`, `temperature=0`, `max_tokens=16384`, seed 42, ceiling + CutRetry |
+
+- **Strata** `EA/<category>` (5 each of 50) and `EU/<coarse_category>` (5, 3, 6, 7). Ids are `qid`,
+  which repeats across EA and EU, so the stratum carries the task. `build_sample10.py --check`.
+- **One call per item.** An EU item asks both questions in one prompt and gets `answer_q1` and
+  `answer_q2` back in one JSON object: 41 items, 41 calls, plus a cut row's CutRetry calls.
+- **One prompt, one scorer, one harness: `emo_sample_core.py`.** The prompt is upstream's as every
+  legacy runner sends it, checked for all 400 items against each one's own builders. A ceiling is a
+  second system message after upstream's. The scorer is the legacy rule: letter `strip().upper()`
+  `==` gold, EU needing both. It reproduces every EmoBench number in both workbooks from the stored
+  rows of gemini, gpt, qwen, gemma and deepseek (2026-11-30). Every stored answer is one letter or
+  empty, so a more lenient matcher would move none.
+- **Output:** `results_sample10/<EU|EA>/<slug>_en.{jsonl,csv}`, `_en_overall.csv` (a row per
+  stratum, then `Overall` — plain sample accuracy, not the estimate) and
+  `<slug>_negotiated_params.json`. A `--limit` run writes `smoke_sample10/`, and nothing writes
+  `results/`. Rows carry the per-row fields and billed ledger
+  ([evaluation-criteria.md](../../evaluation-criteria.md)), the config, `use_cot` and its README line.
+- **Exit codes:** 1, a row failed or (Qwen, Deepseek) is still cut, so resubmit and resume calls
+  exactly those, keeping their bill. 2, a forced answer reasoned or filled its cap: read it. 3, Qwen
+  or Gemma returned reasoning (`sample10_THINKING_HALT.txt`): archive `results_sample10/`, do not
+  resubmit.
+- **Test:** `test_emo_sample10.py` — legacy files pinned by md5 and git (git SKIPPED on Quest),
+  prompts, each runner's 41-call run against a fake `openai`, the scorer, the harness.
+- **Run order:** `run_emo_sample10.sh` per folder, one serial job, absolute paths, `--save-every
+  1`, logs `log_sample10.*` appended. **Not on Quest.** `EmoBench/.env` has no `DEEPINFRA_API_KEY`
+  locally (the smokes passed it in the environment); Quest's is unchecked.
+- **Known limits:** the harness is MMLU's, so its stop windows apply
+  ([mmlu.md](../tasks/mmlu.md), Known limits). Deepseek's `reasoning_content` fallback is prose the
+  JSON parser seldom reads, so it counts as a parse failure.
 
 ## Reasoning: upstream has a flag for it
 

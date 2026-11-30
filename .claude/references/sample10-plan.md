@@ -72,8 +72,8 @@ give ([criteria-runs.md](criteria-runs.md)).
   must **not** be multiplied: $ per correct, mean and p95 tokens, latency percentiles, parse and error
   rates, accuracy.
 - **Everything is labelled an estimate**, with a bootstrap interval resampled within strata.
-  Sub-benchmark numbers are weak where n is small: EmoBench has strata of 3–5 items and DocVQA a
-  stratum of 3. Report the benchmark-level figure and do not rank models on a sub-benchmark.
+  Sub-benchmark numbers are weak where n is small: EmoBench has strata of 3–7 items and DocVQA's
+  5% sample two strata of 2. Report the benchmark-level figure and do not rank models on a sub-benchmark.
 - **Drift check.** For each cell, compare sample accuracy with the stored full-run rows on the *same
   items*. A gap means the model or config moved since the reported run, so the cost estimate may not
   describe that number. Report it, never overwrite the reported score.
@@ -148,7 +148,7 @@ WP2–WP7 can run at the same time because they own different files.
   scope change. End with a `STATUS:` line from [handoffs.md](handoffs.md).
 - **No Quest access before WP9.** Local real calls are for `--limit 3` smoke tests only.
 - **Existing results stay valid.** With no `--sample`, a changed core must behave exactly as before.
-  Output goes to `<model folder>/results_sample10/`, never `results/`: a shared checkpoint would make
+  Output goes to `<model folder>/results_<sample>/` (`results_sample5/`, EmoBench `results_sample10/`), never `results/`: a shared checkpoint would make
   resume skip or mix rows.
 - **Every row writes** the fields in [evaluation-criteria.md](evaluation-criteria.md) § Per-row fields.
   Build clients with `max_retries=0` and retry in our own loop, or `n_attempts` and `latency_s` are
@@ -194,13 +194,13 @@ all three cores, are in [evaluation-criteria.md](evaluation-criteria.md) § Per-
 
 | WP | Page section | Commits | Test | Jobs |
 |---|---|---|---|---|
-| 2 BBH | [bbh.md](benchmarks/tasks/bbh.md) § The 10% sample rerun | `3c268659` | `test_bbh_sample10.py` ALL PASSED (A–D) | one per model |
-| 3 MMLU | [mmlu.md](benchmarks/tasks/mmlu.md) § The 10% sample rerun | `e797ebae`, `d2eb63af` | `test_sample10.py` 37/37 | 5-shard array + `merge_mmlu_shards.py --sample sample10` |
-| 4 DocVQA | [docvqa.md](benchmarks/tasks/docvqa.md) § The 10% sample path | `a5f20074`, `9987ec5c`, `a044a395` | `test_docvqa_sample10.py` 109/109 | one per model |
+| 2 BBH | [bbh.md](benchmarks/tasks/bbh.md) § The sample rerun | `3c268659` | `test_bbh_sample10.py` ALL PASSED (A–D) | one per model |
+| 3 MMLU | [mmlu.md](benchmarks/tasks/mmlu.md) § The sample rerun | `e797ebae`, `d2eb63af` | `test_sample10.py` 37/37 | 5-shard array + `merge_mmlu_shards.py --sample sample10` |
+| 4 DocVQA | [docvqa.md](benchmarks/tasks/docvqa.md) § The sample path | `a5f20074`, `9987ec5c`, `a044a395` | `test_docvqa_sample10.py` 109/109 | one per model |
 
 Common to all three: calls run serially on the main thread, where the SIGALRM watchdog works.
 Exit 1 means failed or cut rows, so resubmit. Exit 2 means a forced answer to read. Exit 3 means
-Qwen or Gemma came back thinking: **archive `results_sample10/`, do not resubmit**, since the
+Qwen or Gemma came back thinking: **archive `results_<sample>/`, do not resubmit**, since the
 config is no longer the settled one. Smoke rows are in each folder's `smoke_sample10/`, not
 committed.
 
@@ -244,7 +244,7 @@ Mostly in place: `neg_eval_core.py` already has `--subsample`, `--tag` and `enab
 
 ## WP7 · Report and projection
 
-Write `.claude/scripts/sample10_report.py` to read `results_sample10/` and output
+Write `.claude/scripts/sample10_report.py` to read every `results_sample<N>/` and output
 `Results/sample10_estimates.csv` plus a summary. Reuse `usage_criteria()` and `PRICES` from
 `criteria_report.py`.
 
@@ -285,12 +285,19 @@ only, to avoid crossed syncs. Follow [quest-cluster.md](quest-cluster.md) and th
   DeepInfra key.
 - **DeepInfra's balance first.** PlanBench's Qwen stopped on it on 2026-11-18; Qwen and Gemma here
   draw on the same account. Also, before the first submit: Quest's `.env` files have
-  `DEEPINFRA_API_KEY`, `OPENROUTER_API_KEY` and `DEEPSEEK_API_KEY` (a missing key fails loudly at
-  startup), and no `results_sample10/` exists there yet.
-- Transfer each benchmark as one set, with `md5sum` on both sides. The set is the core, every
-  runner and `run_*_sample10.sh`, `sample10.json` and the test, plus `merge_mmlu_shards.py` for
-  MMLU: 13 files for bbh, 14 for MMLU, 11 for DocVQA (`git diff --name-only 1cc5bbd5 HEAD --
-  Tasks_benchmarks/`, without the README). **The pre-submit hook only checks NegotiationToM**, so
+  `DEEPINFRA_API_KEY`, `OPENROUTER_API_KEY` and `DEEPSEEK_API_KEY`. **This is a must-check, by key
+  name, in bbh, MMLU, DocVQA, EmoBench and NegotiationToM**: a bbh or MMLU runner with its key
+  missing sends the OpenAI key to the other provider ([provider-gotchas.md](provider-gotchas.md)).
+  Also check that no `results_sample5/` or `results_sample10/` exists there yet.
+- Transfer each benchmark as one set, with `md5sum` on both sides. For bbh, MMLU and DocVQA the
+  set is the core, every runner, every `run_*_sample5.sh`, `sample5.json` and the test, plus
+  `merge_mmlu_shards.py` for MMLU (`git diff --name-only 1cc5bbd5 HEAD -- Tasks_benchmarks/`,
+  without the READMEs and the untouched `sample10.json`). EmoBench's set is 11 files: the core,
+  `sample10.json`, the test, 4 runners and 4 `run_emo_sample10.sh`; md5-check Quest's README,
+  `src/configs/*.yaml`, `reasoning_visibility.py` and `data/` too, since the prompt depends on
+  them. NegotiationToM's set is the core, `sample5.json`, `build_sample5.py`, the test, 3 runners
+  and 3 `run_neg_sample5.sh`. Check that the new folders exist on Quest (`EMO_*_DeepInfra`,
+  `NEG_Qwen_DeepInfra`): the job scripts' log paths point into them. **The pre-submit hook only checks NegotiationToM**, so
   its pass proves nothing elsewhere, and it does not cover `*.json`. On Quest the bbh test's
   Part A prints SKIPPED, because it needs git; only "ALL PASSED" is the full proof.
 - Submit one small benchmark and model first, confirm its first rows, then the rest. Per-key limits

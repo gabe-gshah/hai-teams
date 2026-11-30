@@ -7,6 +7,10 @@ their task list from `ls data/*.json` and would read a sample file there as a ta
     Tasks_benchmarks/bbh/sample10.json      strata = task files,    ids = index into the task
     Tasks_benchmarks/mmlu/sample10.json     strata = subject files, ids = index into the subject
     Tasks_benchmarks/DocVQA/sample10.json   strata = question_types[0], ids = questionId
+    Interpersonal_processes_benchmarks/EmoBench/sample10.json
+                                            English rows only; strata = "EA/<category>" and
+                                            "EU/<coarse_category>", ids = qid. sample10 only: the
+                                            user's 10% for EmoBench, 2026-11-30 (no sample5)
 
 Format: {benchmark, seed, fraction, rule, created, total_N, total_n, strata: {name: {N, n, ids}}}.
 
@@ -35,6 +39,9 @@ RULE = "per stratum: ceil(fraction * N) items, random.Random('<seed>/<benchmark>
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 TASKS = os.path.join(ROOT, "Tasks_benchmarks")
+EMOBENCH = os.path.join(ROOT, "Interpersonal_processes_benchmarks", "EmoBench")
+# Where a benchmark's sample file goes when it is not Tasks_benchmarks/<folder>/.
+OUT_DIRS = {"EmoBench": EMOBENCH}
 
 
 def draw(benchmark, stratum, population):
@@ -78,17 +85,41 @@ def docvqa():
     return "DocVQA", strata
 
 
-EXPECTED = {"sample10": {"bbh": (4833, 484), "mmlu": (3943, 401), "DocVQA": (5349, 539)},
+def emobench():
+    """English rows only — every EmoBench runner filters to language == "en". `qid` repeats across
+    EA and EU (both hold "1".."200"), so each stratum name carries its task."""
+    strata = {}
+    for task, key in (("EA", "category"), ("EU", "coarse_category")):
+        by_cat = {}
+        with open(os.path.join(EMOBENCH, "data", f"{task}.jsonl"), encoding="utf-8") as fh:
+            for line in fh:
+                row = json.loads(line)
+                if row["language"] == "en":
+                    by_cat.setdefault(row[key], []).append(row["qid"])
+        for cat in sorted(by_cat):
+            name = f"{task}/{cat}"
+            qids = sorted(by_cat[cat])
+            ids = draw("emobench", name, qids)
+            strata[name] = {"N": len(qids), "n": len(ids), "ids": ids}
+    return "EmoBench", strata
+
+
+# Which benchmarks each sample covers: EmoBench is 10% only (the user, 2026-11-30).
+BUILDS = {"sample10": (bbh, mmlu, docvqa, emobench), "sample5": (bbh, mmlu, docvqa)}
+EXPECTED = {"sample10": {"bbh": (4833, 484), "mmlu": (3943, 401), "DocVQA": (5349, 539),
+                         "EmoBench": (400, 41)},
             "sample5": {"bbh": (4833, 252), "mmlu": (3943, 204), "DocVQA": (5349, 273)}}
+# A benchmark drawn later than its sample's date says so; the others keep CREATED.
+CREATED_FOR = {("sample10", "EmoBench"): "2026-11-30"}
 
 
-def render(folder, strata):
+def render(folder, strata, created=None):
     doc = {
         "benchmark": folder,
         "seed": SEED,
         "fraction": FRACTION,
         "rule": RULE,
-        "created": CREATED,
+        "created": created or CREATED,
         "total_N": sum(s["N"] for s in strata.values()),
         "total_n": sum(s["n"] for s in strata.values()),
         "strata": strata,
@@ -105,19 +136,22 @@ def main():
     global FRACTION, CREATED
     FRACTION, CREATED = SAMPLES[args.name]
     bad = 0
-    for build in (bbh, mmlu, docvqa):
+    for build in BUILDS[args.name]:
         folder, strata = build()
-        text = render(folder, strata)
+        text = render(folder, strata, CREATED_FOR.get((args.name, folder)))
         doc = json.loads(text)
         want_N, want_n = EXPECTED[args.name][folder]
         if (doc["total_N"], doc["total_n"] if want_n is not None else None) != (want_N, want_n):
             print(f"{folder}: N={doc['total_N']} n={doc['total_n']}, expected {want_N}/{want_n}")
             bad += 1
-        out = os.path.join(TASKS, folder, f"{args.name}.json")
+        out = os.path.join(OUT_DIRS.get(folder, os.path.join(TASKS, folder)), f"{args.name}.json")
         if args.check:
             same = os.path.exists(out) and open(out).read() == text
             print(f"{folder}: {'identical' if same else 'DIFFERS'} — {out}")
             bad += 0 if same else 1
+        elif os.path.exists(out) and open(out).read() == text:
+            # left alone, mtime included: other packages' runners read these files
+            print(f"{folder}: unchanged — {out}")
         else:
             with open(out, "w") as f:
                 f.write(text)
