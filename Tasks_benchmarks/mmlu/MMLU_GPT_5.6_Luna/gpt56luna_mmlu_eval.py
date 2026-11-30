@@ -17,10 +17,10 @@ points (`.claude/references/model-parameters.md`).
 **Prompt v2 by default**: choices labelled `A.`-`D.`, answer as a letter. MMLU shipped with two
 prompts and four of its seven runners used this one; a single letter is also unambiguous to score.
 
-**`--sample sample10` runs the 10% sample rerun instead** (`.claude/references/sample10-plan.md`,
-WP3): the 401 items of `../sample10.json`, written to `results_sample10/` (a `--limit` smoke to
-`smoke_sample10/`), never `results/`, with the per-row usage fields on every row. It branches off
-before anything below the argument parser runs, so without `--sample` this file behaves exactly as
+**`--sample sample5` runs the sample rerun instead** (`.claude/references/sample10-plan.md`, WP3;
+5% since 2026-11-30): the 204 items of `../sample5.json`, written to `results_sample5/` (a `--limit`
+smoke to `smoke_sample5/`), never `results/`, with the per-row usage fields on every row. It
+branches off before anything below the argument parser runs, so without `--sample` this file behaves exactly as
 it did. Its config is the settled one (`model-parameters.md` § Settled — the project's GPT), the same
 three values `WANTED` asks for, all three pinned by `required`: `reasoning_effort="low"`, `seed=42`,
 `max_completion_tokens=16384` — **the cap is chosen, not measured** (bbh's and PlanBench's declared

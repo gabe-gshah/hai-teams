@@ -675,7 +675,7 @@ def load_sample(name):
     against the data: every id indexes its task's full `examples`, so a sample row's `idx` is the
     same `idx` as that item's row in `results/` and the two can be paired."""
     if not SAMPLE_NAME.match(name or ""):
-        raise SystemExit(f"--sample {name!r}: expected a name like sample10, the file <bbh>/<name>.json")
+        raise SystemExit(f"--sample {name!r}: expected a name like sample5, the file <bbh>/<name>.json")
     path = os.path.join(BBH_ROOT, f"{name}.json")
     if not os.path.exists(path):
         raise SystemExit(f"--sample {name}: {path} does not exist")
@@ -776,8 +776,8 @@ def is_fatal_request(error):
 STATS = {"ok": 0, "empty": 0, "interrupted": 0, "errors": 0, "timeouts": 0, "failed_rows": 0}
 _STATS_LOCK = threading.Lock()
 HALT_MARKERS = ("BILLING_HALT.txt", "QUOTA_HALT.txt", "FAILURE_HALT.txt")
-# Set by run_sample: `sample10_`, plus `shard2_` when sharded, so a sample run's markers never clear
-# or shadow another run's. Every marker still matches *_HALT.txt.
+# Set by run_sample: `<sample>_` (`sample5_`), plus `shard2_` when sharded, so a sample run's
+# markers never clear or shadow another run's. Every marker still matches *_HALT.txt.
 MARKER_PREFIX = ""
 
 
@@ -1790,8 +1790,8 @@ def run_sample(model_dir, model_id, *, client, once, wanted, sample, tasks=None,
         exactly those and keeps their history;
     2 — a forced answer filled its own cap or reasoned again: read those rows.
 
-    Halt markers are `sample10_*_HALT.txt` for the real run and `smoke_sample10_*_HALT.txt` for a
-    `--limit` run, so a smoke never clears the real run's marker."""
+    Halt markers are `<sample>_*_HALT.txt` for the real run and `smoke_<sample>_*_HALT.txt` for a
+    `--limit` run (`sample5_`, `smoke_sample5_`), so a smoke never clears the real run's marker."""
     global HARD_CALL_TIMEOUT, MARKER_PREFIX
     if workers != 1:
         raise SystemExit(f"--workers {workers} with --sample: refused. Sample calls run one at a time "
@@ -1900,7 +1900,7 @@ def sample_main(*, description, default_model, model_dir, client, once, wanted, 
     ap.add_argument("--model", default=default_model,
                     help="model id; it is BOTH what is called and what the result files are named after")
     ap.add_argument("--sample", required=True,
-                    help="the sample file <bbh>/<name>.json, e.g. sample10; rows go to results_<name>/")
+                    help="the sample file <bbh>/<name>.json, e.g. sample5; rows go to results_<name>/")
     ap.add_argument("--task", default="all", help="'all' or a comma-separated list of task names")
     ap.add_argument("--limit", type=int, default=0,
                     help="first N sampled items of each task, into smoke_<name>/ — a smoke test")

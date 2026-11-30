@@ -77,10 +77,10 @@ response is in [reasoning-cost.md](../../reasoning-cost.md).
 new numbers incomparable with the 4,833 rows already on disk. Cap them when bbh is re-run, not
 before.
 
-## The 10% sample rerun — five settled configs, 2026-11-15
+## The sample rerun — five settled configs, 2026-11-15
 
-What `--sample sample10` sends (bbh.md § The 10% sample rerun). **These are not the configs of
-the reported rows in the table above** — the user chose today's settled configs (D1 = B,
+What `--sample sample5` sends (bbh.md § The sample rerun; `sample10`, not run, sends the
+same). **These are not the configs of the reported rows in the table above** — the user chose today's settled configs (D1 = B,
 `sample10-plan.md`), copied from each model's `PLAN_<Model>` runner in `LLMs-Planning_bench/`. So
 this is the first bbh run that caps anything, and it answers the "cap them when bbh is re-run" above
 for these five. **Every cap is chosen, not measured on bbh.** Each run writes what was accepted to

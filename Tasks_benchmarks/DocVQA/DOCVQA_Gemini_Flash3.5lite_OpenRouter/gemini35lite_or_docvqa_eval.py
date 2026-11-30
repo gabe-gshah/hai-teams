@@ -1,11 +1,11 @@
-"""DocVQA 10% sample runner — `google/gemini-3.5-flash-lite` via **OpenRouter**. The project's Gemini.
+"""DocVQA sample runner — `google/gemini-3.5-flash-lite` via **OpenRouter**. The project's Gemini.
 
-**Exists for the 10% sample rerun only** (`sample10-plan.md` WP4): `--sample sample10` is required,
-and rows go to `results_sample10/` (`smoke_sample10/` under `--limit`), never `results/`. The
-reported DocVQA Gemini number came from the **native Google route**
-(`../DOCVQA_Gemini_Flash3.5lite_Google/`, `thinking_budget=128`); the user chose today's settled
-config for the sample (D1 = B, 2026-11-15), which is this route. So this measures a different
-condition from that number, and the drift check is what says by how much.
+**Exists for the sample rerun only** (`sample10-plan.md` WP4; 5% since 2026-11-30): `--sample` is
+required, and `--sample sample5`, the 273 questions run, writes `results_sample5/` (`smoke_sample5/`
+under `--limit`), never `results/`. The reported DocVQA Gemini number came from the **native Google
+route** (`../DOCVQA_Gemini_Flash3.5lite_Google/`, `thinking_budget=128`); the user chose today's
+settled config for the sample (D1 = B, 2026-11-15), which is this route. So this measures a
+different condition from that number, and the drift check is what says by how much.
 
 No prompt, no scorer, no loop here: `docvqa_eval_core` builds the message (`build_messages`: the
 page image, then `build_prompt`'s text, byte-identical to every DocVQA run) and scores with
@@ -23,8 +23,8 @@ written on every row, with OpenRouter's `usage.cost`: `last_call_cost` for the a
 native route**: 59607 came back `MALFORMED_RESPONSE` with no output part, deterministically, in the
 full run (`docvqa.md`). If it reproduces here it is written as a failed row, not dropped.
 
-    python gemini35lite_or_docvqa_eval.py --sample sample10 --limit 3   # smoke -> smoke_sample10/
-    sbatch run_docvqa_sample10.sh                                        # on Quest -> results_sample10/
+    python gemini35lite_or_docvqa_eval.py --sample sample5 --limit 3   # smoke -> smoke_sample5/
+    sbatch run_docvqa_sample5.sh                                        # on Quest -> results_sample5/
 """
 
 import os
@@ -54,7 +54,7 @@ def once(messages, model, params):
 
 
 if __name__ == "__main__":
-    core.sample_main(description="DocVQA 10% sample — Gemini 3.5 Flash-Lite (OpenRouter)",
+    core.sample_main(description="DocVQA sample rerun — Gemini 3.5 Flash-Lite (OpenRouter)",
                      default_model="google/gemini-3.5-flash-lite", model_dir=MODEL_DIR,
                      client=client, once=once, wanted=WANTED, fixed=FIXED,
                      required={"max_tokens": 8192}, route="openrouter", call_timeout=300)

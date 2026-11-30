@@ -1,4 +1,5 @@
-"""Qwen3.5-9B via DeepInfra — BIG-Bench Hard, **the 10% sample rerun only** (2026-11-15).
+"""Qwen3.5-9B via DeepInfra — BIG-Bench Hard, **the sample rerun only** (2026-11-15; 5% since
+2026-11-30).
 
 **There is no scorer, prompt or loop in this file.** Scoring is `bbh_eval_core.score_response`, the
 one lenient matcher; the prompt is the core's `v1`, the one every bbh model answered; the loop,
@@ -6,10 +7,11 @@ retries, halts and files are `bbh_eval_core.run_sample`. This file is the client
 config — copied from `LLMs-Planning_bench/PLAN_Qwen_DeepInfra/qwen_di_plan_eval.py`, the user's
 choice for this rerun (D1 = B, today's settled config; D2 = DeepInfra; `sample10-plan.md`).
 
-**Sample-only on purpose.** `--sample` is required and rows go to `results_sample10/` (or
-`smoke_sample10/` under `--limit`). `BBH_Qwen/` keeps the reported run and its script untouched: its
-4,833 rows are 13 tasks on DeepInfra at `max_tokens=12500` and 7 on Together with thinking on, so
-this config is not the one behind the reported number — the sample's drift check says by how much.
+**Sample-only on purpose.** `--sample` is required; `--sample sample5`, the 252 items run, writes
+`results_sample5/` (or `smoke_sample5/` under `--limit`). `BBH_Qwen/` keeps the reported run and
+its script untouched: its 4,833 rows are 13 tasks on DeepInfra at `max_tokens=12500` and 7 on
+Together with thinking on, so this config is not the one behind the reported number — the sample's
+drift check says by how much.
 
 **Reasoning off, by the provider's own switch:** `extra_body={"reasoning": {"enabled": False}}`,
 `fixed` so it is sent on every call and never negotiated away. Thinking is ON by default on this
@@ -17,7 +19,7 @@ route; without the switch a one-line question ran 51 s into `finish=length` with
 (`model-calls.md`). With it off the model still deliberates at length in its visible answer. The
 run is declared `thinking_off`, as Gemma's: a call that returns `reasoning_content`
 (`reasoning_chars > 0`), a `<think>` tag in its content (`think_tag_calls > 0`) or reasoning tokens
-halts the run at that row with `sample10_THINKING_HALT.txt` and exit 3 — the switch did not hold.
+halts the run at that row with `sample5_THINKING_HALT.txt` and exit 3 — the switch did not hold.
 
 **Output cap `max_tokens=8192` — chosen, not measured on bbh.** It is PlanBench's settled cap for
 this model (doubled from 4096 there after it bound on 27% of rows); bbh's reported rows ran at

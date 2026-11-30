@@ -13,8 +13,8 @@ three used v1, so MMLU was asking different models to do a materially different 
 default to **v2** — it is the majority, and a single letter is unambiguous to score. The prompt
 version is part of the run config and is written onto every row.
 
-**The 10% sample rerun** (`.claude/references/sample10-plan.md`, WP3) is the last section of this
-file, used only by a run given `--sample`. Nothing above it changed, so a run without `--sample`
+**The sample rerun** (`.claude/references/sample10-plan.md`, WP3; `sample5`, 5%, since 2026-11-30)
+is the last section of this file, used only by a run given `--sample`. Nothing above it changed, so a run without `--sample`
 writes the files, prompts and rows it always did — `test_sample10.py` proves it against the commit
 before the change.
 """
@@ -473,16 +473,19 @@ def negotiate(client, model, wanted, verbose=True):
 # load_checkpoint, write_subject_results, write_overall, negotiate — is byte-identical to the commit
 # before it and a run without `--sample` behaves exactly as before (`test_sample10.py`).
 #
-# What a sample run is: the items listed in `sample10.json` (strata = subject files, ids = index into
-# the subject, so `idx` still indexes the whole subject); `PROMPT_V2` for every model; output in
-# `<model folder>/results_sample10/` — a `--limit` smoke in `smoke_sample10/` — and never `results/`,
-# so neither can resume from or write into the other; and every row carries the per-row usage fields
-# of `evaluation-criteria.md`. The harness — call_with_retries, openai_meta, halt_on_billing,
-# negotiate_pinned, CutRetry — is ported from `LLMs-Planning_bench/plan_eval_core.py`, where each
-# piece is explained by the incident that added it. Cores travel to Quest one benchmark at a time,
-# so it is copied here, never imported across benchmarks.
+# What a sample run is: the items listed in `<sample>.json`, `sample5.json` for the run (strata =
+# subject files, ids = index into the subject, so `idx` still indexes the whole subject);
+# `PROMPT_V2` for every model; output in `<model folder>/results_<sample>/` — a `--limit` smoke in
+# `smoke_<sample>/` — and never `results/`, so neither can resume from or write into the other; and
+# every row carries the per-row usage fields of `evaluation-criteria.md`. The harness —
+# call_with_retries, openai_meta, halt_on_billing, negotiate_pinned, CutRetry — is ported from
+# `LLMs-Planning_bench/plan_eval_core.py`, where each piece is explained by the incident that added
+# it. Cores travel to Quest one benchmark at a time, so it is copied here, never imported across
+# benchmarks.
 
-SAMPLES = {"sample10": os.path.join(MMLU_ROOT, "sample10.json")}
+# sample5 is the one that runs (5%, the user, 2026-11-30); sample10 stays loadable, and is not run.
+SAMPLES = {"sample10": os.path.join(MMLU_ROOT, "sample10.json"),
+           "sample5": os.path.join(MMLU_ROOT, "sample5.json")}
 # One prompt for all five models in the sample — the user, 2026-11-15 (D1 = B). Deepseek leaves v1.
 SAMPLE_PROMPT = "v2"
 
@@ -609,7 +612,7 @@ MARKER_PREFIX = ""
 
 
 def marker_prefix(sample, smoke, shard, total_shards):
-    """`sample10_` / `sample10_shard2_` for a real run, `smoke_sample10_` for a --limit smoke. Each
+    """`sample5_` / `sample5_shard2_` for a real run, `smoke_sample5_` for a --limit smoke. Each
     run clears only markers with exactly its own prefix, so a smoke never clears a real run's marker,
     nor a late shard another shard's; `ls MMLU_*/*_HALT.txt` still finds every one."""
     return (("smoke_" if smoke else "") + f"{sample}_"
@@ -1163,7 +1166,7 @@ CUMULATIVE_KEYS = ("billed_prompt_tokens", "billed_completion_tokens", "billed_r
 
 
 def sample_out_dir(model_dir, sample, smoke=False):
-    """`results_sample10/`, or `smoke_sample10/` for a --limit run — never `results/`: a shared
+    """`results_sample5/`, or `smoke_sample5/` for a --limit run — never `results/`: a shared
     checkpoint would make resume skip or mix rows (sample10-plan.md § Rules)."""
     return os.path.join(model_dir, ("smoke_" if smoke else "results_") + sample)
 
@@ -1487,7 +1490,7 @@ def add_sample_args(ap, default=None):
     """`--sample` and `--save-every`. A runner with a legacy full-run path passes default=None, so
     leaving `--sample` off runs the legacy path exactly as before."""
     ap.add_argument("--sample", default=default, choices=sorted(SAMPLES),
-                    help="run the named sample (sample10 = the 401 items of sample10.json) under "
+                    help="run the named sample (sample5 = the 204 items of sample5.json) under "
                          "the settled config, writing results_<sample>/ — never results/")
     ap.add_argument("--save-every", dest="save_every", type=int, default=20,
                     help="sample runs only: rows between checkpoint saves")
@@ -1496,7 +1499,7 @@ def add_sample_args(ap, default=None):
 
 def sample_parser(description, default_model):
     """The whole parser for a runner that exists only for the sample — the legacy runners' flags,
-    with --sample defaulting to sample10."""
+    with --sample defaulting to sample5, the sample that runs (the user, 2026-11-30)."""
     ap = argparse.ArgumentParser(description=description)
     ap.add_argument("--model", default=default_model,
                     help="model id; it is BOTH what is called and what the result files are named "
@@ -1514,7 +1517,7 @@ def sample_parser(description, default_model):
                     help="at 1 the output filenames carry no shard tag")
     # no --workers: sample calls run serially in the main thread, where the SIGALRM watchdog works;
     # parallelism is the sbatch array's shards
-    return add_sample_args(ap, default="sample10")
+    return add_sample_args(ap, default="sample5")
 
 
 def run_sample(args, *, model_dir, client, once, wanted, fixed=None, required=None,

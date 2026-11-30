@@ -24,7 +24,11 @@ provider cost fields (the DocVQA reviewer's 16,434-token case); a failed or unfi
 through a resubmit — even one killed before reaching it — and its replacement carrying the whole
 history (`prior_n_attempts`, `prior_failed_runs`); `attempts_without_usage` counting calls; a status
 code matched as a word; separate smoke and real halt markers; the thinking-off halt at the first
-offending row; `parse_ok` never False on a row scored 1; the refusals; `--limit`; shards.
+offending row; `parse_ok` never False on a row scored 1; the refusals; `--limit`; shards. Those run
+`sample10`; **the run is `sample5`** (the user, 2026-11-30), so one check proves that name loads
+exactly `sample5.json`'s ids and writes only `results_sample5/` (`smoke_sample5/` under `--limit`),
+and another that each `run_bbh_sample5.sh` passes `--sample sample5`. Part D drives every runner
+with `--sample sample5` too.
 
 **Part C — the watchdog against a blocked socket**: a local server that goes silent, or trickles a
 byte every 0.5 s (which defeats the SDK's per-read timeout), over HTTP and TLS, through the real
@@ -1303,6 +1307,88 @@ def test_smoke_and_shards():
         shutil.rmtree(md, ignore_errors=True)
 
 
+# The run is sample5 (the user, 2026-11-30); every test above runs sample10, the same code under
+# another name. This one proves the name selects the file: sample5's ids, and only its directories.
+SAMPLE5_TOTAL = 252
+
+
+def test_sample5_selects_its_own_file():
+    spec = json.load(open(os.path.join(BBH, "sample5.json")))
+    s5 = core.load_sample("sample5")
+    assert s5 == {t: st["ids"] for t, st in spec["strata"].items()} and set(s5) == set(core.TASKS)
+    assert sum(map(len, s5.values())) == spec["total_n"] == SAMPLE5_TOTAL and s5 != SAMPLE
+    md = tempfile.mkdtemp(prefix="bbh_sample5_")
+    try:
+        # sentinels in the two directories a sample5 run must neither read nor write
+        for d in ("results", "results_sample10"):
+            p = os.path.join(md, d, "navigate", f"{SLUG}.jsonl")
+            os.makedirs(os.path.dirname(p))
+            with open(p, "w") as fh:
+                fh.write(json.dumps({"idx": 0, "model_response": "x", "config": "other=1"}) + "\n")
+        before = {d: snapshot(os.path.join(md, d)) for d in ("results", "results_sample10")}
+
+        def run5(model_dir, **kw):
+            reset()
+            with contextlib.redirect_stdout(io.StringIO()):
+                code = core.run_sample(model_dir, MODEL, client=FakeClient(), once=good_once,
+                                       wanted={"max_tokens": 64, "seed": 42}, sample="sample5",
+                                       extra_config={"route": "fake"}, **kw)
+            return code, core.MARKER_PREFIX
+        code, prefix = run5(md)
+        assert (code, prefix) == (0, "sample5_"), (code, prefix)
+        assert {d: snapshot(os.path.join(md, d)) for d in before} == before, \
+            "a sample5 run touched results/ or results_sample10/"
+        assert sorted(os.listdir(md)) == ["results", "results_sample10", "results_sample5"], os.listdir(md)
+        rows = rows_of(os.path.join(md, "results_sample5"))
+        ALL_ROWS.extend(r for rs in rows.values() for r in rs)
+        assert sum(map(len, rows.values())) == SAMPLE5_TOTAL
+        for task in core.TASKS:
+            assert [r["idx"] for r in rows[task]] == s5[task], task
+            assert all(r["sample"] == "sample5" for r in rows[task]), task
+        last = overall_last(os.path.join(md, "results_sample5"))
+        assert (last["complete"], last["n"]) == ("1", str(SAMPLE5_TOTAL)), last
+        smoke = tempfile.mkdtemp(prefix="bbh_sample5_smoke_")
+        try:
+            code, prefix = run5(smoke, limit=1)
+            assert (code, prefix) == (0, "smoke_sample5_"), (code, prefix)
+            assert os.listdir(smoke) == ["smoke_sample5"], os.listdir(smoke)
+            rows = rows_of(os.path.join(smoke, "smoke_sample5"))
+            ALL_ROWS.extend(r for rs in rows.values() for r in rs)
+            assert {t: [r["idx"] for r in rs] for t, rs in rows.items()} == \
+                {t: ids[:1] for t, ids in s5.items()}
+        finally:
+            shutil.rmtree(smoke, ignore_errors=True)
+        print(f"  ok: sample5 loads {SAMPLE5_TOTAL} ids = sample5.json's, not sample10's; a run writes "
+              f"exactly them to results_sample5/ (markers sample5_), --limit 1 writes 20 rows to "
+              f"smoke_sample5/ only (smoke_sample5_); results/ and results_sample10/ untouched")
+    finally:
+        shutil.rmtree(md, ignore_errors=True)
+
+
+SBATCH_FOLDERS = {"BBH_GPT_5.6_Luna": "gpt56luna_bbh_eval.py",
+                  "BBH_Gemini_Flash3.5lite_OpenRouter": "gemini35lite_bbh_eval.py",
+                  "BBH_Qwen_DeepInfra": "qwen_di_bbh_sample.py",
+                  "BBH_Gemma_DeepInfra": "gemma_di_bbh_sample.py",
+                  "BBH_Deepseek": "deepseek_bbh_sample.py"}
+
+
+def test_sbatch_scripts_run_sample5():
+    for folder, runner in SBATCH_FOLDERS.items():
+        here = os.path.join(BBH, folder)
+        assert not os.path.exists(os.path.join(here, "run_bbh_sample10.sh")), folder
+        text = open(os.path.join(here, "run_bbh_sample5.sh")).read()
+        base = f"/projects/p32983/Tasks_benchmarks/bbh/{folder}"
+        for line in (f"#SBATCH --output={base}/log_sample5.txt", f"#SBATCH --error={base}/log_sample5.err",
+                     "#SBATCH --open-mode=append", "export PYTHONUNBUFFERED=1",
+                     f"/projects/p32983/pythonenvs/hai-teams/bin/python {base}/{runner} \\",
+                     "    --sample sample5 \\", "    --task all \\"):
+            assert line in text, (folder, line)
+        assert "sample10" not in text.replace("sample10-plan.md", ""), folder
+        assert "--workers" not in text.split("module purge", 1)[1], folder
+    print("  ok: the five run_bbh_sample5.sh pass --sample sample5 to their runner, log to "
+          "log_sample5.*, and name sample10 nowhere; no run_bbh_sample10.sh is left")
+
+
 # ======================================================================= Part C: the watchdog
 #
 # A blocked socket, not a busy loop: a local server that accepts the request and then either says
@@ -1541,7 +1627,7 @@ def test_runners_end_to_end():
     work = tempfile.mkdtemp(prefix="bbh_e2e_")
     root = os.path.join(work, "bbh")
     os.makedirs(root)
-    for name in ("data", "dotenv", "sample10.json"):
+    for name in ("data", "dotenv", "sample10.json", "sample5.json"):
         os.symlink(os.path.join(BBH, name), os.path.join(root, name))
     shutil.copy2(os.path.join(BBH, "bbh_eval_core.py"), root)
     for rel, _ in SAMPLE_RUNNERS.values():
@@ -1550,10 +1636,10 @@ def test_runners_end_to_end():
     with open(os.path.join(work, "wrapper.py"), "w") as fh:
         fh.write(WRAPPER)
 
-    def drive(who, scen, limit=1, fresh=True):
+    def drive(who, scen, limit=1, fresh=True, sample="sample10"):
         rel, model = SAMPLE_RUNNERS[who]
         folder = os.path.join(root, os.path.dirname(rel))
-        out = "smoke_sample10" if limit else "results_sample10"
+        out = ("smoke_" if limit else "results_") + sample
         if fresh:
             shutil.rmtree(os.path.join(folder, out), ignore_errors=True)
             for f in os.listdir(folder):
@@ -1563,7 +1649,7 @@ def test_runners_end_to_end():
             state.update(scen=scen, n=0)
         env = {k: v for k, v in os.environ.items() if not k.endswith("_API_KEY")}
         p = subprocess.run([sys.executable, "-B", os.path.join(work, "wrapper.py"), os.path.join(root, rel),
-                            "--model", model, "--sample", "sample10", "--task", "navigate",
+                            "--model", model, "--sample", sample, "--task", "navigate",
                             *(["--limit", str(limit)] if limit else []),
                             "--prompt", "v1", "--sleep", "0"],
                            env=dict(env, PROBE_URL=url, PYTHONUNBUFFERED="1"),
@@ -1586,6 +1672,19 @@ def test_runners_end_to_end():
             assert r["attempts_without_usage"] == 0 and r["parse_ok"] and sent == calls_of(r) == 1
             print(f"  ok: {who:<8} ok              exit 0, every field, billed_cost and "
                   f"billed_estimated_cost from usage, 1 request")
+        first5 = json.load(open(os.path.join(BBH, "sample5.json")))["strata"]["navigate"]["ids"][0]
+        for who in SAMPLE_RUNNERS:              # the run's own sample, as run_bbh_sample5.sh passes it
+            held = snapshot(os.path.join(root, os.path.dirname(SAMPLE_RUNNERS[who][0]), "smoke_sample10"))
+            p, r, sent, folder = drive(who, "ok", sample="sample5")
+            assert p.returncode == 0, (who, p.stdout[-600:], p.stderr[-600:])
+            assert held and snapshot(os.path.join(folder, "smoke_sample10")) == held, who
+            assert (r["idx"], r["sample"], sent) == (first5, "sample5", 1), (who, r.get("idx"), sent)
+            assert all(k in r for k in core.ROW_KEYS + core.PRIOR_KEYS) and r["parse_ok"], (who, r)
+            written = sorted(d for d in os.listdir(folder) if d.startswith(("results", "smoke_")))
+            assert written == ["smoke_sample10", "smoke_sample5"], (who, written)
+            print(f"  ok: {who:<8} --sample sample5      exit 0, writes smoke_sample5/ only, "
+                  f"smoke_sample10/ untouched; the row is sample5's first navigate id ({first5}), "
+                  f"every field, 1 request")
         for who, scen in (("qwen", "cut_visible_silent_ok"), ("deepseek", "cut_silent_ok")):
             p, r, sent, _ = drive(who, scen)
             assert p.returncode == 0, (who, p.stdout[-600:], p.stderr[-600:])
@@ -1703,6 +1802,8 @@ if __name__ == "__main__":
         test_thinking_halts_at_the_first_row()
         test_refusals()
         test_smoke_and_shards()
+        test_sample5_selects_its_own_file()
+        test_sbatch_scripts_run_sample5()
         test_parse_ok_agrees_with_the_score()           # last: it reads every row the others wrote
         ran.append("B")
     for letter, title, fn in (("C", "the watchdog against a blocked socket", test_watchdog_ends_a_blocked_socket),

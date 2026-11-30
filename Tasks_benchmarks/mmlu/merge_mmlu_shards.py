@@ -14,7 +14,7 @@ safe rather than merely convenient:
 * **The merged file is written under the plain, untagged name**, which is what every reader —
   the workbook updater, the rescorer — already expects.
 
-**`--sample sample10` merges a 10% sample run instead** (`results_sample10/`, through
+**`--sample sample5` merges the sample run instead** (`results_sample5/`, through
 `mmlu_eval_core.merge_sample`): expected counts are the sample's, and a subject whose merged ids are
 not exactly the sample file's, whose rows ran under two configs or that holds a failed row is
 reported and exits 1 the same way. Without `--sample` the merge is the one above, unchanged.

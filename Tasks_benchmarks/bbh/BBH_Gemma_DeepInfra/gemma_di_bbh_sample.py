@@ -1,4 +1,5 @@
-"""Gemma 4 31B via DeepInfra — BIG-Bench Hard, **the 10% sample rerun only** (2026-11-15).
+"""Gemma 4 31B via DeepInfra — BIG-Bench Hard, **the sample rerun only** (2026-11-15; 5% since
+2026-11-30).
 
 **There is no scorer, prompt or loop in this file.** Scoring is `bbh_eval_core.score_response`, the
 one lenient matcher; the prompt is the core's `v1`, the one every bbh model answered; the loop,
@@ -6,17 +7,18 @@ retries, halts and files are `bbh_eval_core.run_sample`. This file is the client
 config — copied from `LLMs-Planning_bench/PLAN_Gemma_DeepInfra/gemma_di_plan_eval.py`, the user's
 choice for this rerun (D1 = B, today's settled config; D2 = DeepInfra; `sample10-plan.md`).
 
-**Sample-only on purpose.** `--sample` is required and rows go to `results_sample10/` (or
-`smoke_sample10/` under `--limit`). `BBH_Gemma/` keeps the reported run and its script untouched:
-its 4,833 rows are 15 tasks on Together and 5 on DeepInfra at `max_tokens=12000`, so this config is
-not the one behind the reported number — the sample's drift check says by how much.
+**Sample-only on purpose.** `--sample` is required; `--sample sample5`, the 252 items run, writes
+`results_sample5/` (or `smoke_sample5/` under `--limit`). `BBH_Gemma/` keeps the reported run and
+its script untouched: its 4,833 rows are 15 tasks on Together and 5 on DeepInfra at
+`max_tokens=12000`, so this config is not the one behind the reported number — the sample's drift
+check says by how much.
 
 **Pass no reasoning parameter here.** DeepInfra serves this checkpoint with thinking already off,
 and it *accepts* `reasoning_effort` — passing one turns thinking back ON (`model-calls.md`). So every
 row carries `reasoning_chars` (the `reasoning_content` returned, summed over every call of the row)
 and `think_tag_calls` (calls with a `<think>` tag in the content), and the run is declared
 `thinking_off`: the first row with either above 0, or reasoning tokens > 0, halts the run there,
-with `sample10_THINKING_HALT.txt` and exit 3 — the config is wrong, and the other rows would not
+with `sample5_THINKING_HALT.txt` and exit 3 — the config is wrong, and the other rows would not
 be the measurement.
 
 **Output cap `max_tokens=4096` — chosen, not measured on bbh.** It is PlanBench's settled cap for

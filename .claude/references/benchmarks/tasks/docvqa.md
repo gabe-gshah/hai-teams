@@ -39,9 +39,9 @@ DocVQA/
 ├── docvqa_eval_core.py · merge_docvqa_shards.py      the shared core, added 2026-09-10
 ├── DOCVQA_GPT_5.6_Luna/ · DOCVQA_Gemini_Flash3.5lite_Google/
 │   └── <vendor>_docvqa_eval.py · run_docvqa.sh · results/
-├── DOCVQA_{Gemini_Flash3.5lite_OpenRouter,Qwen_DeepInfra,Gemma_DeepInfra}/   10% sample only
-│   └── <vendor>_docvqa_eval.py · run_docvqa_sample10.sh · results_sample10/
-├── sample10.json · test_docvqa_sample10.py           the 10% sample and its offline test
+├── DOCVQA_{Gemini_Flash3.5lite_OpenRouter,Qwen_DeepInfra,Gemma_DeepInfra}/   sample only
+│   └── <vendor>_docvqa_eval.py · run_docvqa_sample5.sh · results_sample5/
+├── sample5.json · sample10.json · test_docvqa_sample10.py   samples (5% runs), offline test
 ├── docvqa_output/docvqa_validation.json · images/    the data — 3.5 GB, mostly page images
 ├── openai_partial_results/                           shard state from the interrupted run
 ├── OpenAI_tesing/                                    retry probes (sic — the folder is misspelled)
@@ -63,21 +63,22 @@ until 2026-09-10, and the SDK will silently prefer an ambient `GOOGLE_API_KEY` o
 over the one you pass — on Quest that would have picked up the 2.5 run's `AIzaSy` key, a different
 quota, so the runner deletes both from the environment before building the client.
 
-## The 10% sample path (`--sample sample10`, 2026-11-15)
+## The sample path (5%, `--sample sample5`; written 2026-11-15, 5% from 2026-11-30)
 
-For criteria 1·2·3·6 ([sample10-plan.md](../../sample10-plan.md) WP4): **539 of the 5,349 questions**,
-9 strata by `question_types[0]`, the same `questionId`s for GPT, Gemini, Qwen and Gemma.
-`core.run_sample` writes `<model folder>/results_sample10/` (`smoke_sample10/` under `--limit`), **never
-`results/`**. Rows carry the per-row usage fields plus `billed_*` (tokens, `billed_cost`,
-`billed_estimated_cost`) and `attempts_without_usage`: every HTTP call's cost, cumulative over a row's
-earlier failed runs (`prior_n_attempts`, `prior_failed_runs`, `resumed_after_failure`). Runners:
-`--sample` in `DOCVQA_GPT_5.6_Luna` and three sample-only folders, each `run_docvqa_sample10.sh` one
-job. **Each runs today's settled config (D1 = B), not the reported number's** — Gemini on
-OpenRouter, Qwen and Gemma on DeepInfra; each runner's docstring says what differs. Without `--sample`
-nothing changed: `test_docvqa_sample10.py` compares every file with commit `1cc5bbd5`. **`parse_ok`**: the
-extractor gave a non-empty answer (the whole reply if no `Final Answer:`, as every score here;
-`has_marker` is the strict reading). False means score 0 and ANLS 0: `load_sample` refuses an empty
-gold answer, where ANLS would credit an empty reply.
+For criteria 1·2·3·6 ([sample10-plan.md](../../sample10-plan.md) WP4): **273 of the 5,349
+questions**, 9 strata by `question_types[0]`, the same `questionId`s for GPT, Gemini, Qwen and Gemma.
+`core.run_sample` writes `<model folder>/results_sample5/` (`smoke_sample5/` under `--limit`),
+**never `results/`**. Rows carry the per-row usage fields plus `billed_*` (tokens, `billed_cost`,
+`billed_estimated_cost`) and `attempts_without_usage`: every HTTP call's cost, cumulative over a
+row's earlier failed runs (`prior_n_attempts`, `prior_failed_runs`, `resumed_after_failure`).
+Runners: `--sample` in `DOCVQA_GPT_5.6_Luna` and three sample-only folders, each
+`run_docvqa_sample5.sh` one job. **Each runs today's settled config (D1 = B), not the
+reported number's** — Gemini on OpenRouter, Qwen and Gemma on DeepInfra; each runner's docstring
+says what differs. Without `--sample` nothing changed: `test_docvqa_sample10.py` compares every file
+with commit `1cc5bbd5`. **`parse_ok`**: the extractor gave a non-empty answer (the whole
+reply if no `Final Answer:`, as every score here; `has_marker` is the strict reading). False means
+score 0 and ANLS 0: `load_sample` refuses an empty gold answer, where ANLS would credit an empty
+reply.
 
 - **Never smoke the full-run path with `--limit` alone**: it writes the untagged filename into
   `results/`, over the merged full-run file — kept, as that path must not change.
@@ -88,7 +89,7 @@ gold answer, where ANLS would credit an empty reply.
 - **Gemini sends no `provider.require_parameters`**: OpenRouter could drop an unsupported setting
   silently; kept, as settled for every benchmark (2026-11-15).
 - **Qwen and Gemma halt at the first row showing thinking** (reasoning text, an inline think tag, or
-  reasoning tokens): `sample10_THINKING_HALT.txt`, exit 3, naming `results_sample10/` to archive. A
+  reasoning tokens): `sample5_THINKING_HALT.txt`, exit 3, naming `results_sample5/` to archive. A
   resubmit on the same config halts before any row; only the one-call negotiation probe runs.
 - **A halt or SIGTERM writes the row in flight as failed** (`halted`: the stop, e.g. `SystemExit:
   143`), so its billed calls stay in the file and fold into its next run.

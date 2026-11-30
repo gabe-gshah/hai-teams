@@ -15,11 +15,11 @@ model's default `medium`, uncapped. `core.negotiate` handles both cases and prin
 on. Never set `reasoning_effort="none"` — that is removal, not a cap, and costs 9-11 points
 (`.claude/references/model-parameters.md`).
 
-**`--sample sample10` is the 10% sample rerun (2026-11-15), and nothing else changes without it.**
-It runs only the items in `<bbh>/sample10.json` into `results_sample10/` (`smoke_sample10/` under
-`--limit`), never `results/`, through `bbh_eval_core.run_sample`: a second client built
-`max_retries=0` so `n_attempts` and `latency_s` are true, five attempts in the core's loop, and the
-per-row usage fields on every row. Its config is the settled one, PlanBench's
+**`--sample sample5` is the sample rerun (2026-11-15; 5% since 2026-11-30), and nothing else
+changes without it.** It runs only the 252 items in `<bbh>/sample5.json` into `results_sample5/`
+(`smoke_sample5/` under `--limit`), never `results/`, through `bbh_eval_core.run_sample`: a second
+client built `max_retries=0` so `n_attempts` and `latency_s` are true, five attempts in the core's
+loop, and the per-row usage fields on every row. Its config is the settled one, PlanBench's
 (`PLAN_GPT_5.6_Luna`): the same `WANTED` as below, with `reasoning_effort` and the cap `required` so
 negotiation cannot swap them. The cap `max_completion_tokens=16384` is chosen, not measured — bbh's
 full run at it had `no_marker=0`, which says it did not bind there.
@@ -103,7 +103,7 @@ if __name__ == "__main__":
                          "measured fix, not a convention — see quest-cluster.md. Concurrency does "
                          "not change the requests-per-day total, only how fast they are spent")
     ap.add_argument("--sample", default="",
-                    help="e.g. sample10: only the items of <bbh>/<name>.json, with the per-row usage "
+                    help="e.g. sample5: only the items of <bbh>/<name>.json, with the per-row usage "
                          "fields, into results_<name>/ — never results/. Omitted, the run is exactly "
                          "what it was before this flag existed")
     args = ap.parse_args()

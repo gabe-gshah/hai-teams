@@ -20,7 +20,10 @@ sends PROMPT_V2; the SIGALRM watchdog ends a call blocked on a socket, re-arms a
 and refuses to run off the main thread; status codes match as words; a smoke never clears a real
 run's halt marker; Qwen and Gemma exit 3 if thinking comes back on; a resubmit keeps a failed row's
 history; the merge refuses damaged shards; each runner sends exactly its settled config. B12 and
-B14-B17 are the WP8 reviewer's probes (scratchpad/rv/), copied in.
+B14-B17 are the WP8 reviewer's probes (scratchpad/rv/), copied in. Those run `sample10`; **the run
+is `sample5`** (the user, 2026-11-30): B26 proves that name loads exactly `sample5.json`'s ids, is
+the sample-only runners' default, and writes only `results_sample5/` (`smoke_sample5/` under
+`--limit`); B18 that each `run_mmlu_sample5.sh` passes it.
 """
 
 import ast
@@ -50,6 +53,9 @@ SAMPLE_RUNNERS = {"MMLU_GPT_5.6_Luna": ("gpt56luna_mmlu_eval.py", "gpt-5.6-luna"
                   "MMLU_Gemma_DeepInfra": ("gemma_di_mmlu_sample.py", "google/gemma-4-31B-it"),
                   "MMLU_Deepseek": ("deepseek_mmlu_sample.py", "deepseek-flash")}
 PASSED = []
+# The run is sample5 (the user, 2026-11-30) and the sample-only runners default to it. Checks that
+# drive one of them were written and reviewed against sample10's counts, so they pass
+# `--sample sample10` explicitly; test_sample5 (B26) proves the sample5 path and the default.
 
 
 def ok(name):
@@ -114,7 +120,8 @@ def build_tree(root, version):
     files = ["mmlu_eval_core.py", "merge_mmlu_shards.py"] + [
         f"{d}/{f}" for d, (f, _) in LEGACY_RUNNERS.items()]
     if version == "new":
-        files += ["sample10.json"] + [f"{d}/{f}" for d, (f, _) in SAMPLE_RUNNERS.items()]
+        files += ["sample10.json", "sample5.json"] + [
+            f"{d}/{f}" for d, (f, _) in SAMPLE_RUNNERS.items()]
     for f in files:
         os.makedirs(os.path.dirname(os.path.join(mm, f)), exist_ok=True)
         with open(os.path.join(mm, f), "w") as fh:
@@ -553,6 +560,11 @@ def test_runner_wordings():
     plan = os.path.join(REPO, "Transition_processes_benchmarks", "LLMs-Planning_bench")
     pq = consts(os.path.join(plan, "PLAN_Qwen_DeepInfra", "qwen_di_plan_eval.py"))
     mq = consts(os.path.join(HERE, "MMLU_Qwen_DeepInfra", "qwen_di_mmlu_sample.py"))
+    # PlanBench reworded its Qwen ceiling on 2026-11-19 for its own last 390 rows only (6612d4a7);
+    # the sample keeps the settled wording, so undo exactly that rewording before comparing.
+    pq["PROMPT_CEILING"] = pq["PROMPT_CEILING"].replace(
+        "Keep your reasoning under 4000 tokens and do not", "Keep your reasoning short and do not")
+    pq["RETRY_CEILING"] = pq["RETRY_CEILING"].replace("reasoning under 2000 tokens", "reasoning under 4000 tokens")
     for k in ("PROMPT_CEILING", "RETRY_CEILING", "FORCE_ANSWER", "ANSWER_MAX", "WANTED", "FIXED"):
         assert pq[k] == mq[k], k
     pd = consts(os.path.join(plan, "PLAN_Deepseek", "deepseek_plan_eval.py"))
@@ -1139,8 +1151,8 @@ def test_cut_path_end_to_end():
             log = os.path.join(tmp, f"{mode}.log")
             env = {k: v for k, v in os.environ.items() if not k.endswith("_API_KEY")}
             env.update(PYTHONPATH=fake, FAKE_LOG=log, FAKE_MODE=mode)
-            p = run(mm, folder, SAMPLE_RUNNERS[folder][0], ["--limit", "1", "--subject",
-                                                            "Management"], env)
+            p = run(mm, folder, SAMPLE_RUNNERS[folder][0], ["--sample", "sample10", "--limit", "1",
+                                                            "--subject", "Management"], env)
             assert p.returncode == 0, (folder, p.stdout[-800:])
             reqs = [json.loads(l) for l in open(log)][1:]          # drop the negotiation probe
             assert [q["roles"] for q in reqs] == [["system", "user"], ["system", "user"],
@@ -1178,7 +1190,8 @@ def test_merge_refuses_damage():
         env = fake_env(tmp, os.path.join(tmp, "m.log"))
         md = os.path.join(mm, folder)
         for shard in range(5):
-            p = run(mm, folder, script, ["--shard", str(shard), "--total-shards", "5"], env)
+            p = run(mm, folder, script, ["--sample", "sample10", "--shard", str(shard),
+                                         "--total-shards", "5"], env)
             assert p.returncode == 0, p.stderr[-500:]
 
         def merge():
@@ -1221,7 +1234,8 @@ def test_merge_refuses_damage():
         dscript, dmodel = SAMPLE_RUNNERS[dfolder]
         denv = dict(env, FAKE_REASONING="hidden chain of thought", FAKE_REASONING_TOKENS="40")
         for shard in range(5):
-            p = run(mm, dfolder, dscript, ["--shard", str(shard), "--total-shards", "5"], denv)
+            p = run(mm, dfolder, dscript, ["--sample", "sample10", "--shard", str(shard),
+                                           "--total-shards", "5"], denv)
             assert p.returncode == 0, p.stdout[-400:]
         p = subprocess.run([sys.executable, "../merge_mmlu_shards.py", "--model", dmodel,
                             "--model-dir", ".", "--total-shards", "5", "--sample", "sample10"],
@@ -1308,7 +1322,8 @@ def test_deepseek_retry_cut_with_content():
         log = os.path.join(tmp, "edge.log")
         env = {k: v for k, v in os.environ.items() if not k.endswith("_API_KEY")}
         env.update(PYTHONPATH=fake, FAKE_LOG=log, FAKE_STAGE_MODE="edge")
-        p = run(mm, folder, SAMPLE_RUNNERS[folder][0], ["--subject", "Management"], env)
+        p = run(mm, folder, SAMPLE_RUNNERS[folder][0], ["--sample", "sample10", "--subject", "Management"],
+                env)
         assert p.returncode == 1 and "cut row(s) in this shard" in p.stdout, p.stdout[-600:]
         assert not any(json.loads(l)["roles"][-2:-1] == ["assistant"] for l in open(log))  # no forced
         path = glob.glob(os.path.join(mm, folder, "results_sample10", "Management", "*.jsonl"))[0]
@@ -1318,7 +1333,8 @@ def test_deepseek_retry_cut_with_content():
                             and r["model_response"] == "Partial answer, B maybe" for r in rows)
         n = len(rows)
         env["FAKE_STAGE_MODE"] = "ok"
-        p = run(mm, folder, SAMPLE_RUNNERS[folder][0], ["--subject", "Management"], env)
+        p = run(mm, folder, SAMPLE_RUNNERS[folder][0], ["--sample", "sample10", "--subject", "Management"],
+                env)
         assert p.returncode == 0, p.stdout[-600:]
         rows = [json.loads(l) for l in open(path)]
         assert len(rows) == n and all(
@@ -1379,13 +1395,14 @@ def test_thinking_row_stops_resubmit():
             script = SAMPLE_RUNNERS[folder][0]
             log = os.path.join(tmp, f"{folder}.log")
             marker = os.path.join(mm, folder, "sample10_THINKING_HALT.txt")
-            p = run(mm, folder, script, ["--subject", "Management"], dict(fake_env(tmp, log), **bad))
+            p = run(mm, folder, script, ["--sample", "sample10", "--subject", "Management"],
+                    dict(fake_env(tmp, log), **bad))
             assert p.returncode == 3 and os.path.exists(marker), (folder, p.returncode)
             os.remove(log)
             os.remove(marker)
             # the resubmit: a clean provider, every subject — Business_ethics..Logical_fallacies
             # come before Management and all still have rows to call
-            p = run(mm, folder, script, ["--subject", "all"], fake_env(tmp, log))
+            p = run(mm, folder, script, ["--sample", "sample10", "--subject", "all"], fake_env(tmp, log))
             reqs = [json.loads(l) for l in open(log)]
             calls = [q for q in reqs if q["messages"][-1]["content"] != "Reply with: ok"]
             assert p.returncode == 3 and len(calls) == 0, (folder, p.returncode, len(calls))
@@ -1754,27 +1771,96 @@ def test_stop_around_the_append_writes_the_row_once():
 
 
 def test_sbatch_scripts():
-    """Each run_mmlu_sample10.sh runs in its own folder wherever it is submitted from, logs to
-    absolute paths there in append mode, and runs the sample, sharded, unbuffered."""
+    """Each run_mmlu_sample5.sh runs in its own folder wherever it is submitted from, logs to
+    absolute paths there in append mode, and runs sample5 (the user, 2026-11-30), sharded,
+    unbuffered. No run_mmlu_sample10.sh is left beside it."""
     import re
     for folder, (script, model) in SAMPLE_RUNNERS.items():
-        text = open(os.path.join(HERE, folder, "run_mmlu_sample10.sh")).read()
+        assert not os.path.exists(os.path.join(HERE, folder, "run_mmlu_sample10.sh")), folder
+        text = open(os.path.join(HERE, folder, "run_mmlu_sample5.sh")).read()
         base = f"/projects/p32983/Tasks_benchmarks/mmlu/{folder}"
-        assert f"#SBATCH --output={base}/log_sample10_shard%a.txt" in text, folder
-        assert f"#SBATCH --error={base}/log_sample10_shard%a.err" in text, folder
+        assert f"#SBATCH --output={base}/log_sample5_shard%a.txt" in text, folder
+        assert f"#SBATCH --error={base}/log_sample5_shard%a.err" in text, folder
         assert "#SBATCH --open-mode=append" in text and "#SBATCH --array=0-4" in text
         assert "export PYTHONUNBUFFERED=1" in text
         cd = text.index(f"\ncd {base} || exit 1\n")
         call = text.index(f"/projects/p32983/pythonenvs/hai-teams/bin/python {script} \\")
         assert cd < call, folder
         tail = text[call:]
-        for arg in (f"--model {model}", "--sample sample10", "--prompt v2",
+        for arg in (f"--model {model}", "--sample sample5", "--prompt v2",
                     '--shard "$SLURM_ARRAY_TASK_ID"', "--total-shards 5"):
             assert arg in tail, (folder, arg)
+        assert f"--model {model} --model-dir . --total-shards 5 --sample sample5" in text, folder
+        assert "sample10" not in text.replace("sample10-plan.md", ""), folder
         assert "CLOCK_PENDING" not in text and not re.search(r"--workers", tail)
     ok("B18 sbatch: absolute log paths in each folder with --open-mode=append, `cd <folder> || exit 1` "
-       "before the python line, --sample sample10, 5 shards, PYTHONUNBUFFERED")
+       "before the python line, --sample sample5 (and the merge line's), 5 shards, PYTHONUNBUFFERED; "
+       "no run_mmlu_sample10.sh left")
 
+
+def test_sample5():
+    """The run is sample5 (the user, 2026-11-30); the tests above run sample10, the same code under
+    another name. This proves the name selects the file: sample5 loads exactly sample5.json's ids, the
+    sample-only runners default to it, and a run — every runner, 5 shards and the merge — writes
+    exactly those ids to results_sample5/ (a --limit smoke to smoke_sample5/ only), never results/ or
+    the sample10 directories."""
+    core = load_core()
+    spec = json.load(open(os.path.join(HERE, "sample5.json")))
+    ids, sha = core.load_sample("sample5")
+    ids10, _ = core.load_sample("sample10")
+    assert ids == {s: spec["strata"][s]["ids"] for s in core.SUBJECTS} and ids != ids10
+    assert sum(map(len, ids.values())) == spec["total_n"] == 204
+    assert sha == hashlib.sha1(open(os.path.join(HERE, "sample5.json"), "rb").read()).hexdigest()[:12]
+    assert sorted(core.SAMPLES) == ["sample10", "sample5"]
+    assert core.sample_parser("t", "m").parse_args([]).sample == "sample5"
+    tmp = tempfile.mkdtemp(prefix="mmlu_sample5_")
+    try:
+        mm = build_tree(os.path.join(tmp, "new"), "new")
+        for folder, (script, model) in SAMPLE_RUNNERS.items():
+            model_dir = os.path.join(mm, folder)
+            os.makedirs(model_dir, exist_ok=True)
+            before = sentinel_results(model_dir)
+            log = os.path.join(tmp, f"{folder}.log")
+            env = fake_env(tmp, log)
+            # sample-only runners are run with NO --sample: their default must be sample5
+            pick = ["--sample", "sample5"] if folder in LEGACY_RUNNERS else []
+            p = run(mm, folder, script, ["--model", model, *pick, "--limit", "1"], env)
+            assert p.returncode == 0, (folder, p.stdout[-800:], p.stderr[-800:])
+            slug = core.model_slug(model)
+            smoke = {s: [json.loads(x)["idx"] for x in open(os.path.join(
+                model_dir, "smoke_sample5", s, f"{slug}.jsonl"))] for s in core.SUBJECTS}
+            assert smoke == {s: v[:1] for s, v in ids.items()}, folder
+            assert not os.path.exists(os.path.join(model_dir, "results_sample5")), folder
+            os.remove(log)
+            for shard in range(5):
+                p = run(mm, folder, script, ["--model", model, *pick, "--shard", str(shard),
+                                             "--total-shards", "5"], env)
+                assert p.returncode == 0, (folder, shard, p.stdout[-800:], p.stderr[-800:])
+            p = subprocess.run([sys.executable, "../merge_mmlu_shards.py", "--model", model,
+                                "--model-dir", ".", "--total-shards", "5", "--sample", "sample5"],
+                               cwd=model_dir, env=env, capture_output=True, text=True)
+            assert p.returncode == 0, (folder, p.stdout + p.stderr)
+            assert tree_md5(os.path.join(model_dir, "results")) == before, "results/ was touched"
+            made = sorted(d for d in os.listdir(model_dir) if d.startswith(("results", "smoke")))
+            assert made == ["results", "results_sample5", "smoke_sample5"], (folder, made)
+            assert not [f for f in os.listdir(model_dir) if f.endswith("_HALT.txt")], folder
+            total = 0
+            for subject in core.SUBJECTS:
+                rows = [json.loads(x) for x in open(os.path.join(
+                    model_dir, "results_sample5", subject, f"{slug}.jsonl"))]
+                assert [r["idx"] for r in rows] == ids[subject], (folder, subject)
+                assert all(r["sample"] == "sample5" and r["config"]["sample"] == "sample5"
+                           and r["config"]["sample_sha1"] == sha and not r["failed"] for r in rows)
+                total += len(rows)
+            calls = [q for q in map(json.loads, open(log))
+                     if q["messages"][-1]["content"] != "Reply with: ok"]
+            assert total == len(calls) == 204, (folder, total, len(calls))
+        ok("B26 sample5: loads 204 ids = sample5.json's (not sample10's); the sample-only runners "
+           "default to it; every runner's --limit 1 writes smoke_sample5/ only (first id of each "
+           "subject), and 5 shards + `merge --sample sample5` write exactly the 204 ids to "
+           "results_sample5/ with config sample=sample5 — no results_sample10/, results/ untouched")
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
 
 if __name__ == "__main__":
     test_static_core()
@@ -1803,4 +1889,5 @@ if __name__ == "__main__":
     test_stop_before_the_call_reads_no_old_ledger()
     test_stop_around_the_append_writes_the_row_once()
     test_sbatch_scripts()
+    test_sample5()
     print(f"\n{len(PASSED)} checks passed")

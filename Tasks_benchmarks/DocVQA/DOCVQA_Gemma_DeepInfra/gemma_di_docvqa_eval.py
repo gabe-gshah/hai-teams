@@ -1,11 +1,11 @@
-"""DocVQA 10% sample runner — `google/gemma-4-31B-it` via **DeepInfra**. The project's Gemma.
+"""DocVQA sample runner — `google/gemma-4-31B-it` via **DeepInfra**. The project's Gemma.
 
-**Exists for the 10% sample rerun only** (`sample10-plan.md` WP4): `--sample sample10` is required,
-and rows go to `results_sample10/` (`smoke_sample10/` under `--limit`), never `results/`. The
-reported DocVQA Gemma number came from `../gemma_DocVQA/` on **Together**, `max_tokens=12000`, no
-reasoning switch (thinking on there). The user chose today's settled config for the sample (D1 = B,
-D2 = DeepInfra, 2026-11-15), so this measures a different condition from that number; the drift
-check is what says by how much.
+**Exists for the sample rerun only** (`sample10-plan.md` WP4; 5% since 2026-11-30): `--sample` is
+required, and `--sample sample5`, the 273 questions run, writes `results_sample5/` (`smoke_sample5/`
+under `--limit`), never `results/`. The reported DocVQA Gemma number came from `../gemma_DocVQA/` on
+**Together**, `max_tokens=12000`, no reasoning switch (thinking on there). The user chose today's
+settled config for the sample (D1 = B, D2 = DeepInfra, 2026-11-15), so this measures a different
+condition from that number; the drift check is what says by how much.
 
 No prompt, no scorer, no loop here: `docvqa_eval_core` builds the message (`build_messages`: the
 page image, then `build_prompt`'s text, byte-identical to every DocVQA run) and scores with
@@ -22,13 +22,13 @@ short span, so a `length` finish would mean thinking came back on or the model l
 (`think_tag_calls` — the four spellings NEG_Gemma_DeepInfra strips), or reasoning tokens
 (`reasoning_tokens`, `billed_reasoning_tokens` > 0 — DeepInfra reports 0 for this model) means it
 came back on: the run
-stops at that row, writes `sample10_THINKING_HALT.txt` and exits 3.
+stops at that row, writes `sample5_THINKING_HALT.txt` and exits 3.
 
 One image a request — far below DeepInfra's 32-image cap for this model (`provider-gotchas.md`);
 the largest sample page is 3.1 MB, sent as stored.
 
-    python gemma_di_docvqa_eval.py --sample sample10 --limit 3   # smoke -> smoke_sample10/
-    sbatch run_docvqa_sample10.sh                                 # on Quest -> results_sample10/
+    python gemma_di_docvqa_eval.py --sample sample5 --limit 3   # smoke -> smoke_sample5/
+    sbatch run_docvqa_sample5.sh                                 # on Quest -> results_sample5/
 """
 
 import os
@@ -57,7 +57,7 @@ def once(messages, model, params):
 
 
 if __name__ == "__main__":
-    core.sample_main(description="DocVQA 10% sample — Gemma 4 31B (DeepInfra)",
+    core.sample_main(description="DocVQA sample rerun — Gemma 4 31B (DeepInfra)",
                      default_model="google/gemma-4-31B-it", model_dir=MODEL_DIR, client=client,
                      once=once, wanted=WANTED, required={"max_tokens": 4096}, route="deepinfra",
                      call_timeout=240, forbid_reasoning=True)

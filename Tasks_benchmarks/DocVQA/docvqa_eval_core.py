@@ -21,12 +21,12 @@ Scoring against one of them under-reports systematically.
 **Two paths, and everything above `the 10% sample path` below is the first one, unchanged.** A run
 without `--sample` goes through `run` / `retry` / `load_checkpoint` / `write_results` exactly as
 before the sample path was added (2026-11-15) — same files, prompt and rows; the proof is
-`test_docvqa_sample10.py`. A run with `--sample sample10` goes through `run_sample`: the 539
-questions of `sample10.json`, written to `<model folder>/results_sample10/` (`smoke_sample10/`
-under `--limit`), never `results/`, with the per-row usage fields of `evaluation-criteria.md`. Its
-harness — `call_with_retries`, `openai_meta`, `negotiate_params`, the billing halts, `CutRetry` — is
-ported from `LLMs-Planning_bench/plan_eval_core.py`, not imported: cores travel to Quest separately.
-The prompt and the scorer are the same objects on both paths.
+`test_docvqa_sample10.py`. A run with `--sample sample5` goes through `run_sample`: the 273
+questions of `sample5.json` (5%, the user, 2026-11-30), written to `<model folder>/results_sample5/`
+(`smoke_sample5/` under `--limit`), never `results/`, with the per-row usage fields of
+`evaluation-criteria.md`. Its harness — `call_with_retries`, `openai_meta`, `negotiate_params`, the
+billing halts, `CutRetry` — is ported from `LLMs-Planning_bench/plan_eval_core.py`, not imported:
+cores travel to Quest separately. The prompt and the scorer are the same objects on both paths.
 """
 
 import argparse
@@ -479,7 +479,9 @@ def negotiate(client, model, wanted, verbose=True):
 # not); and a resubmit keeps a stored failed row until its new row replaces it, folding its history
 # in (RESUME_FIELDS).
 
-SAMPLES = {"sample10": os.path.join(DOCVQA_ROOT, "sample10.json")}
+# sample5 is the one that runs (5%, the user, 2026-11-30); sample10 stays loadable, and is not run.
+SAMPLES = {"sample10": os.path.join(DOCVQA_ROOT, "sample10.json"),
+           "sample5": os.path.join(DOCVQA_ROOT, "sample5.json")}
 
 # Every sample row carries these, filled or None — evaluation-criteria.md § Per-row fields.
 # `reasoning_tokens` is None (empty in the CSV), never 0, where the provider reports no breakdown.
@@ -650,7 +652,7 @@ def is_fatal_request(error):
 STATS = {"ok": 0, "empty": 0, "interrupted": 0, "errors": 0, "timeouts": 0, "failed_rows": 0}
 HALT_MARKERS = ("BILLING_HALT.txt", "QUOTA_HALT.txt", "FAILURE_HALT.txt", "FATAL_HALT.txt",
                 "THINKING_HALT.txt")
-# `sample10_` and, with more than one shard, `shard2_`: a sample run's marker can never be mistaken
+# `sample5_` and, with more than one shard, `shard2_`: a sample run's marker can never be mistaken
 # for (or cleared by) another run's. Set by run_sample, with the output directory a halt names.
 MARKER_PREFIX = ""
 SAMPLE_OUT_DIR = ""
@@ -1384,7 +1386,7 @@ def check_sample_args(ap, args):
 
 def add_sample_args(ap, required=False):
     ap.add_argument("--sample", choices=sorted(SAMPLES), required=required, default=None,
-                    help="run only the questions of <DocVQA>/<sample>.json (sample10: 539, stratified "
+                    help="run only the questions of <DocVQA>/<sample>.json (sample5: 273, stratified "
                          "by question_types[0]), written to results_<sample>/ (smoke_<sample>/ under "
                          "--limit) — never results/")
 
@@ -1403,7 +1405,7 @@ def sample_parser(description, default_model, default_sleep=2.0):
     ap.add_argument("--shard", type=int, default=0)
     ap.add_argument("--total-shards", dest="total_shards", type=int, default=1,
                     help="at 1 the filenames carry no shard tag. Shards share one key's quota "
-                         "(docvqa.md trap 1); 539 questions do not need them")
+                         "(docvqa.md trap 1); 273 questions do not need them")
     return ap
 
 
@@ -1433,7 +1435,7 @@ def run_sample(args, *, model_dir, client, once, wanted, route, fixed=None, requ
         rows = rows[:args.limit]
 
     HARD_CALL_TIMEOUT = int(call_timeout)
-    # smoke_sample10_ for a --limit run, so a smoke can never clear, or be mistaken for, the real
+    # smoke_sample5_ for a --limit run, so a smoke can never clear, or be mistaken for, the real
     # run's marker (reviewer, 2026-11-15).
     MARKER_PREFIX = (("smoke_" if smoke else "") + f"{sample}_"
                      + (f"shard{args.shard}_" if args.total_shards > 1 else ""))

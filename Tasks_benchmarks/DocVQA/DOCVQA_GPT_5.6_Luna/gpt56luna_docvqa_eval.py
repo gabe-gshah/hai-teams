@@ -19,13 +19,13 @@ for: at 10 shards with 3 retries an item, the retries spent the day's request qu
 of 5,349 rows empty (`OPENAI_EVAL_NOTES.md`). Five shards, a 2.5 s sleep, and `fatal` markers on the
 cap refusals are the fix — do not raise the shard count.
 
-**`--sample sample10`: the 10% sample rerun** (`sample10-plan.md` WP4, the user's D1 = B, today's
-settled config). 539 questions from `../sample10.json` through `core.run_sample`, written to
-`results_sample10/` (`smoke_sample10/` under `--limit`) — never `results/`. Same model, `WANTED`,
-prompt, image message and `FATAL` as the full run, plus the per-row usage fields; its own client
-with `max_retries=0` so `n_attempts` and `latency_s` are true (`script-skeleton.md` §4), and
-`required` pins `reasoning_effort="low"` and the cap. **`max_completion_tokens=16384` is chosen,
-not measured** — carried from this runner's full run (0 empty of 5,349; that run kept no
+**`--sample sample5`: the sample rerun** (`sample10-plan.md` WP4, the user's D1 = B, today's settled
+config; 5% since 2026-11-30). 273 questions from `../sample5.json` through `core.run_sample`,
+written to `results_sample5/` (`smoke_sample5/` under `--limit`) — never `results/`. Same model,
+`WANTED`, prompt, image message and `FATAL` as the full run, plus the per-row usage fields; its own
+client with `max_retries=0` so `n_attempts` and `latency_s` are true (`script-skeleton.md` §4), and
+`required` pins `reasoning_effort="low"` and the cap. **`max_completion_tokens=16384` is chosen, not
+measured** — carried from this runner's full run (0 empty of 5,349; that run kept no
 `finish_reason`, so whether the cap ever bound is unestablished — the sample's rows will say).
 Without `--sample` nothing here changed: the `client`, `call` and the block under `__main__` after
 the `--sample` branch are what produced `results/`.

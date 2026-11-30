@@ -1,11 +1,11 @@
-"""DocVQA 10% sample runner — `Qwen/Qwen3.5-9B` via **DeepInfra**, reasoning off. The project's Qwen.
+"""DocVQA sample runner — `Qwen/Qwen3.5-9B` via **DeepInfra**, reasoning off. The project's Qwen.
 
-**Exists for the 10% sample rerun only** (`sample10-plan.md` WP4): `--sample sample10` is required,
-and rows go to `results_sample10/` (`smoke_sample10/` under `--limit`), never `results/`. The
-reported DocVQA Qwen number came from `../qwen_DocVQA/` on **Together**, `max_tokens=12000`, no
-reasoning switch (thinking on). The user chose today's settled config for the sample (D1 = B,
-D2 = DeepInfra, 2026-11-15), so this measures a different condition from that number; the drift
-check is what says by how much.
+**Exists for the sample rerun only** (`sample10-plan.md` WP4; 5% since 2026-11-30): `--sample` is
+required, and `--sample sample5`, the 273 questions run, writes `results_sample5/` (`smoke_sample5/`
+under `--limit`), never `results/`. The reported DocVQA Qwen number came from `../qwen_DocVQA/` on
+**Together**, `max_tokens=12000`, no reasoning switch (thinking on). The user chose today's settled
+config for the sample (D1 = B, D2 = DeepInfra, 2026-11-15), so this measures a different condition
+from that number; the drift check is what says by how much.
 
 No scorer and no loop here: `docvqa_eval_core` builds the message (`build_messages`: the page
 image, then `build_prompt`'s text, byte-identical to every DocVQA run) and scores with
@@ -19,7 +19,7 @@ this model's addition, made here and never in the core.
 `reasoning_tokens` for this model, so the signals are `reasoning_chars` — the reasoning text of every
 call of the row, CutRetry stages and failed attempts included — and `think_tag_calls`, a think tag
 inline in a reply's content. A row with either means thinking came
-back on: the run stops at that row, writes `sample10_THINKING_HALT.txt` and exits 3, as Gemma's does.
+back on: the run stops at that row, writes `sample5_THINKING_HALT.txt` and exits 3, as Gemma's does.
 **`max_tokens=8192` is chosen, not measured for DocVQA**: PlanBench measured
 that 4096 bound for multi-step plans and the user doubled it (2026-11-11); a DocVQA answer is a
 short span, so it is headroom here, not a measurement.
@@ -36,8 +36,8 @@ SIGALRM at 900 s per call (re-armed by CutRetry for each of a row's up to three 
 client's 1500 s: this route's speed varies by day — 17-46 s for a 12-token reply on 2026-11-09
 (`model-calls.md`) — and a reply that fills 8192 tokens at 12 tokens/s takes ~680 s.
 
-    python qwen_di_docvqa_eval.py --sample sample10 --limit 3   # smoke -> smoke_sample10/
-    sbatch run_docvqa_sample10.sh                                # on Quest -> results_sample10/
+    python qwen_di_docvqa_eval.py --sample sample5 --limit 3   # smoke -> smoke_sample5/
+    sbatch run_docvqa_sample5.sh                                # on Quest -> results_sample5/
 """
 
 import os
@@ -91,7 +91,7 @@ def once(messages, model, params):
 
 
 if __name__ == "__main__":
-    core.sample_main(description="DocVQA 10% sample — Qwen3.5-9B (DeepInfra, reasoning off)",
+    core.sample_main(description="DocVQA sample rerun — Qwen3.5-9B (DeepInfra, reasoning off)",
                      default_model="Qwen/Qwen3.5-9B", model_dir=MODEL_DIR, client=client, once=once,
                      wanted=WANTED, fixed=FIXED, required={"max_tokens": 8192}, route="deepinfra",
                      call_timeout=900, extra_config=CUT.config(), forbid_reasoning=True)

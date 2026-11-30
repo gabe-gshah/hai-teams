@@ -29,6 +29,10 @@ every attempt (B9), numeric statuses as whole words (B10), Gemma's thinking chec
 B14, and the row in flight when a resubmit is killed or the run halts), billed costs (B15), Qwen's
 and Gemma's thinking signals, inline think tags included (B16), calls without usage counted per HTTP
 call, CutRetry stages included, never twice (B17), and parse_ok False meaning score 0 and ANLS 0 (B18).
+Those run `sample10`; **the run is `sample5`** (the user, 2026-11-30), so B19 proves that name loads
+exactly `sample5.json`'s questions, that a run writes only `results_sample5/` (`smoke_sample5/` under
+`--limit`), that each of the four runners does so when given `--sample sample5`, and that each
+`run_docvqa_sample5.sh` passes it.
 B11 also checks that the first row showing thinking halts the run with THINKING_HALT.txt. **B4 needs the real openai SDK**: a local server that takes the request and
 never finishes answering — silent, and keep-alive (a byte every 0.5 s, which defeats the SDK's own
 timeout) — must be ended by the SIGALRM watchdog. Without the SDK, B4 is skipped and the exit is 2.
@@ -87,6 +91,7 @@ def make_root(base, label, core_src, runner_src=None):
         fh.write(core_src)
     os.symlink(os.path.join(HERE, "docvqa_output"), os.path.join(root, "docvqa_output"))
     os.symlink(os.path.join(HERE, "sample10.json"), os.path.join(root, "sample10.json"))
+    os.symlink(os.path.join(HERE, "sample5.json"), os.path.join(root, "sample5.json"))
     if runner_src is not None:
         with open(os.path.join(root, GPT_DIR, GPT_RUNNER), "wb") as fh:
             fh.write(runner_src)
@@ -777,6 +782,131 @@ def _test_b(core, root):
     _test_resume_history(core, root, rows)
     _test_ledger_more(core, root)
     _test_parse_ok(core, rows)
+    _test_sample5(core, root)
+
+
+def _test_sample5(core, root):
+    """The run is sample5 (the user, 2026-11-30); every check above runs sample10, the same code under
+    another name. This one proves the name selects the file — sample5.json's questions, in data order —
+    and that a sample5 run writes only results_sample5/ (smoke_sample5/ under --limit), never results/
+    or results_sample10/."""
+    spec5 = json.load(open(os.path.join(HERE, "sample5.json")))
+    _, rows10 = core.load_sample("sample10")
+    _, rows5 = core.load_sample("sample5")
+    for r in rows5:
+        QID_BY_PROMPT.setdefault(core.build_prompt(r["example"]), str(r["example"]["questionId"]))
+    want = sorted(str(q) for block in spec5["strata"].values() for q in block["ids"])
+    per = collections.Counter(r["stratum"] for r in rows5)
+    check(f"B19 sample5: {len(rows5)} rows = sample5.json's questionIds, {len(per)} strata with the "
+          f"file's counts, rows in data order; not sample10's",
+          len(rows5) == 273 == spec5["total_n"]
+          and sorted(str(r["example"]["questionId"]) for r in rows5) == want
+          and per == {k: v["n"] for k, v in spec5["strata"].items()}
+          and [r["idx"] for r in rows5] == sorted(r["idx"] for r in rows5)
+          and [r["idx"] for r in rows5] != [r["idx"] for r in rows10])
+    ap = core.sample_parser("t", "test/fake-model-1.0")
+    with contextlib.redirect_stderr(io.StringIO()):
+        try:
+            ap.parse_args([])
+            required = False
+        except SystemExit:
+            required = True
+    check("B19 the sample-only parser takes --sample sample5, and --sample stays required (no default)",
+          ap.parse_args(["--sample", "sample5"]).sample == "sample5" and required)
+
+    def good(messages, model, params):
+        return "Final Answer: x", meta_for(qid_of(messages))
+    mdir = os.path.join(root, "M_sample5")
+    for d in ("results", "results_sample10"):
+        os.makedirs(os.path.join(mdir, d))
+        with open(os.path.join(mdir, d, "test-fake-model-1_0.jsonl"), "w") as fh:
+            fh.write('{"sentinel": "not a sample5 row"}\n')
+    before = {d: snapshot(os.path.join(mdir, d)) for d in ("results", "results_sample10")}
+    code, out = run_s(core, mdir, good, sample="sample5")
+    prefix = core.MARKER_PREFIX
+    path = os.path.join(mdir, "results_sample5", "test-fake-model-1_0.jsonl")
+    got = [json.loads(line) for line in open(path)] if os.path.exists(path) else []
+    check(f"B19 a sample5 run: exit {code}, {len(got)} rows = sample5's questions in data order, "
+          f"sample=sample5, markers {prefix!r}; results/ and results_sample10/ untouched",
+          code == 0 and sorted(os.listdir(mdir)) == ["results", "results_sample10", "results_sample5"]
+          and [r["questionId"] for r in got] == [str(r["example"]["questionId"]) for r in rows5]
+          and all(r["sample"] == "sample5" and not r["empty"] for r in got) and prefix == "sample5_"
+          and {d: snapshot(os.path.join(mdir, d)) for d in before} == before,
+          f"exit {code}; {os.listdir(mdir)}\n{out[-500:]}")
+    mdir = os.path.join(root, "M_sample5_smoke")
+    os.makedirs(mdir)
+    code, out = run_s(core, mdir, good, sample="sample5", limit=2)
+    prefix = core.MARKER_PREFIX
+    path = os.path.join(mdir, "smoke_sample5", "test-fake-model-1_0.jsonl")
+    got = [json.loads(line) for line in open(path)] if os.path.exists(path) else []
+    check(f"B19 --limit 2 with sample5: exit {code}, writes only smoke_sample5/ (markers {prefix!r}), "
+          f"the first 2 sample5 questions",
+          code == 0 and os.listdir(mdir) == ["smoke_sample5"] and prefix == "smoke_sample5_"
+          and [r["questionId"] for r in got] == [str(r["example"]["questionId"]) for r in rows5[:2]],
+          f"exit {code}; {os.listdir(mdir)}\n{out[-500:]}")
+
+
+SAMPLE_RUNNERS = {GPT_DIR: GPT_RUNNER,
+                  "DOCVQA_Gemini_Flash3.5lite_OpenRouter": "gemini35lite_or_docvqa_eval.py",
+                  "DOCVQA_Gemma_DeepInfra": "gemma_di_docvqa_eval.py",
+                  "DOCVQA_Qwen_DeepInfra": "qwen_di_docvqa_eval.py"}
+
+
+def test_sample5_runners(base, new_src):
+    """Each of the four runners as the job script runs it, `--sample sample5`, against the fake openai:
+    only smoke_sample5/ is written, and its rows are sample5's first questions."""
+    print("\n== B19  the four runners with --sample sample5 (fake openai)", flush=True)
+    root = make_root(base, "b19_runners", new_src)
+    fake_dir = fake_env(os.path.join(base, "b19"))
+    core = load_core(root, "b19_core")
+    _, rows5 = core.load_sample("sample5")
+    first = [str(r["example"]["questionId"]) for r in rows5[:2]]
+    for folder, runner in SAMPLE_RUNNERS.items():
+        os.makedirs(os.path.join(root, folder), exist_ok=True)
+        shutil.copy2(os.path.join(HERE, folder, runner), os.path.join(root, folder, runner))
+        log = os.path.join(base, f"b19_{folder}.log")
+        env = dict(os.environ, PYTHONPATH=fake_dir, FAKE_OPENAI_LOG=log, PYTHONDONTWRITEBYTECODE="1",
+                   OPENAI_API_KEY="test-key", OPENROUTER_API_KEY="test-key", DEEPINFRA_API_KEY="test-key")
+        p = subprocess.run([sys.executable, os.path.join(root, folder, runner), "--sample", "sample5",
+                            "--limit", "2", "--sleep", "0"], env=env, capture_output=True, text=True,
+                           cwd=os.path.join(root, folder))
+        out = (p.stdout + p.stderr).replace(root, "<root>")
+        smoke = os.path.join(root, folder, "smoke_sample5")
+        files = sorted(f for f in os.listdir(smoke) if f.endswith(".jsonl")) if os.path.isdir(smoke) else []
+        rows = [json.loads(line) for line in open(os.path.join(smoke, files[0]))] if len(files) == 1 else []
+        empties = sum(r["empty"] for r in rows)
+        events = [json.loads(line) for line in open(log)] if os.path.exists(log) else []
+        zero = [e["client_id"] for e in events if e["event"] == "client" and e["kwargs"].get("max_retries") == 0]
+        creates = [e for e in events if e["event"] == "create"]
+        check(f"B19 {folder} --sample sample5 --limit 2: exit {p.returncode} ({empties} empty), only "
+              f"smoke_sample5/ written, rows = sample5's first 2 questions, every request from its "
+              f"max_retries=0 client",
+              p.returncode == (1 if empties else 0)
+              and sorted(os.listdir(os.path.join(root, folder))) == sorted([runner, "smoke_sample5"])
+              and [r["questionId"] for r in rows] == first and all(r["sample"] == "sample5" for r in rows)
+              and creates and len(zero) == 1 and all(e["client_id"] == zero[0] for e in creates),
+              f"{sorted(os.listdir(os.path.join(root, folder)))}\n{out[-800:]}")
+
+
+def test_sample5_jobs():
+    """Each run_docvqa_sample5.sh hands --sample sample5 to its runner, logs to log_sample5.*, and no
+    run_docvqa_sample10.sh is left beside it."""
+    print("\n== B19  the job scripts", flush=True)
+    for folder, runner in SAMPLE_RUNNERS.items():
+        here = os.path.join(HERE, folder)
+        path = os.path.join(here, "run_docvqa_sample5.sh")
+        text = open(path).read() if os.path.exists(path) else ""
+        base = f"/gpfs/projects/p32983/Tasks_benchmarks/DocVQA/{folder}"
+        need = (f"#SBATCH --output={base}/log_sample5.txt", f"#SBATCH --error={base}/log_sample5.err",
+                "#SBATCH --open-mode=append", "export PYTHONUNBUFFERED=1", f"cd {base} || exit 1",
+                f"/projects/p32983/pythonenvs/hai-teams/bin/python {runner} --sample sample5 \"$@\"")
+        missing = [n for n in need if n not in text]
+        check(f"B19 {folder}/run_docvqa_sample5.sh runs --sample sample5, names sample10 nowhere; "
+              f"no run_docvqa_sample10.sh left",
+              text and not missing
+              and "sample10" not in text.replace("sample10-plan.md", "")
+              and not os.path.exists(os.path.join(here, "run_docvqa_sample10.sh")),
+              (f"missing: {missing}" if missing else "") if text else f"{path} absent")
 
 
 def _test_parse_ok(core, rows):
@@ -1382,6 +1512,8 @@ def main():
             test_a1(base, old_core, new_core)
             test_a2_a3(base, old_core, new_core, old_runner, new_runner)
         test_b(base, new_core)
+        test_sample5_runners(base, new_core)
+        test_sample5_jobs()
         test_watchdog(base, new_core)
         test_c(base, new_core)
     finally:

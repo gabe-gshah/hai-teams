@@ -19,14 +19,14 @@ reproduce, so the answering backend is recorded per row, not per run.
 **Prompt v2 by default**: choices labelled `A.`-`D.`, answer as a letter. MMLU shipped with two
 prompts and four of its seven runners used this one; a single letter is also unambiguous to score.
 
-**`--sample sample10` runs the 10% sample rerun instead** (`.claude/references/sample10-plan.md`,
-WP3), on this OpenRouter route — the settled one (D1 = B), not the native Google route the reported
-MMLU number came from (`MMLU_Gemini_Flash3.5lite_Google/`). The 401 items of `../sample10.json`, written
-to `results_sample10/` (a `--limit` smoke to `smoke_sample10/`), with the per-row usage fields and the
-answering `backend` on every row. **This folder's `results/` is the record of the broken 2026-08-30
-run and a sample run never reads or writes it**: the branch is taken before anything below the
-argument parser runs, so `negotiated_params.json` and `backend_providers.json` there are untouched
-too. Config: `reasoning.effort="minimal"` in `extra_body` (fixed: sent on every call, never
+**`--sample sample5` runs the sample rerun instead** (`.claude/references/sample10-plan.md`, WP3;
+5% since 2026-11-30), on this OpenRouter route — the settled one (D1 = B), not the native Google
+route the reported MMLU number came from (`MMLU_Gemini_Flash3.5lite_Google/`). The 204 items of
+`../sample5.json`, written to `results_sample5/` (a `--limit` smoke to `smoke_sample5/`), with the
+per-row usage fields and the answering `backend` on every row. **This folder's `results/` is the
+record of the broken 2026-08-30 run and a sample run never reads or writes it**: the branch is taken
+before anything below the argument parser runs, so `negotiated_params.json` and
+`backend_providers.json` there are untouched too. Config: `reasoning.effort="minimal"` in `extra_body` (fixed: sent on every call, never
 negotiated), `seed=42`, `max_tokens=8192` — **the cap is chosen, not measured** (bbh's and
 PlanBench's declared cap); `finish_reason` on the rows says whether it binds. Its own client, with
 `max_retries=0`.

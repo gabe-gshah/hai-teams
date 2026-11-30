@@ -1,4 +1,4 @@
-"""DeepSeek flash — BIG-Bench Hard, **the 10% sample rerun only** (2026-11-15).
+"""DeepSeek flash — BIG-Bench Hard, **the sample rerun only** (2026-11-15; 5% since 2026-11-30).
 
 **There is no scorer, prompt or loop in this file.** Scoring is `bbh_eval_core.score_response`, the
 one lenient matcher; the prompt is the core's `v1`, the one every bbh model answered; the loop,
@@ -8,9 +8,10 @@ this rerun (D1 = B, today's settled config; `sample10-plan.md`).
 
 **Sample-only, beside the legacy runner.** `deepseek_bbh_eval.py` in this folder produced the
 reported 4,833 rows (`deepseek-reasoner`, `temperature=0`, no cap, no seed, no ceiling) and is left
-exactly as it was; this script needs `--sample` and writes `results_sample10/` (or `smoke_sample10/`
-under `--limit`), never `results/`. Result files are named after the model, so this one's are
-`deepseek-flash.*` and cannot be mistaken for the legacy `deepseek-reasoner.*`.
+exactly as it was; this script needs `--sample` — `sample5`, the 252 items run, writes
+`results_sample5/` (or `smoke_sample5/` under `--limit`), never `results/`. Result files are named
+after the model, so this one's are `deepseek-flash.*` and cannot be mistaken for the legacy
+`deepseek-reasoner.*`.
 
 **Called by its real id, `deepseek-flash`** (user, 2026-10-12); `served_model` on every row says
 what answered. `temperature=0`, `seed=42` (negotiated).

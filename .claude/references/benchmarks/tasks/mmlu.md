@@ -24,7 +24,7 @@ General task ability, multiple choice. Accuracy. No LLM judge.
 `MMLU_<Slot>/` per model, holding `<vendor>_mmlu_eval.py`, `run_mmlu.sh` and
 `results/<Subject>/<model-slug>.{jsonl,csv}` + `_overall.csv`. The 13 subject JSONs live in `data/`
 and a shared `mmlu_eval_core.py` owns the scorer, both prompts and the write path — and, in its
-last section, the 10% sample harness (§ The 10% sample rerun).
+last section, the sample harness (§ The sample rerun).
 
 **Two layouts coexist, and only the newest slots use the one described above.** The seven older
 slots are flat — `<vendor>_<Subject>.csv` beside a `<vendor>_overall_results.csv` roll-up — while
@@ -106,26 +106,27 @@ of seven providers, accepted a letter, an index or letter-plus-text. Seven branc
 the same choice a different way; the two loosest fire only when the model emitted `Final Answer:`.
 Built on the lessons bbh paid for across five scorer versions — [bbh-scoring.md](bbh-scoring.md).
 
-## The 10% sample rerun — written 2026-11-15, not submitted
+## The sample rerun (5%, `sample5`) — written 2026-11-15, switched to 5% 2026-11-30, not submitted
 
 The plan, its decisions and each model's settled config: [sample10-plan.md](../../sample10-plan.md),
 WP3. What is MMLU's own:
 
 | Model | Folder | Runner |
 |---|---|---|
-| GPT | `MMLU_GPT_5.6_Luna` | `gpt56luna_mmlu_eval.py --sample sample10` |
-| Gemini | `MMLU_Gemini_Flash3.5lite_OpenRouter` — OpenRouter, not the route of the reported number; its `results/` stays the broken run's record | `gemini35lite_mmlu_eval.py --sample sample10` |
+| GPT | `MMLU_GPT_5.6_Luna` | `gpt56luna_mmlu_eval.py --sample sample5` |
+| Gemini | `MMLU_Gemini_Flash3.5lite_OpenRouter` — OpenRouter, not the route of the reported number; its `results/` stays the broken run's record | `gemini35lite_mmlu_eval.py --sample sample5` |
 | Qwen | `MMLU_Qwen_DeepInfra` (new; `MMLU_Qwen/` untouched) | `qwen_di_mmlu_sample.py` — prompt ceiling, `CutRetry` |
 | Gemma | `MMLU_Gemma_DeepInfra` (new; `MMLU_Gemma/` untouched) | `gemma_di_mmlu_sample.py` |
 | Deepseek | `MMLU_Deepseek`, beside the legacy script | `deepseek_mmlu_sample.py` — prompt ceiling, `CutRetry` |
 
-- **401 items in 13 strata**, from `sample10.json`; `idx` indexes the whole subject.
-- **Output** `results_sample10/<Subject>/<slug>[_shardNof5].{jsonl,csv}` + `_overall.csv`, roll-up
-  `<slug>_mmlu_overall.csv`; a `--limit` smoke goes to `smoke_sample10/`. Never `results/`. Each
-  folder's `run_mmlu_sample10.sh` runs 5 shards; `merge_mmlu_shards.py --sample sample10` merges
-  them and exits 1 unless the merged ids are exactly the sample's. Logs: absolute paths in the
-  model folder, appended. Halt markers `sample10_[shard<N>_]*_HALT.txt`, a smoke's
-  `smoke_sample10_*`; each run clears only its own prefix.
+- **204 items in 13 strata**, from `sample5.json` (5%, the user, 2026-11-30), the sample-only
+  runners' default; `idx` indexes the whole subject.
+- **Output** `results_sample5/<Subject>/<slug>[_shardNof5].{jsonl,csv}` + `_overall.csv`, roll-up
+  `<slug>_mmlu_overall.csv`; a `--limit` smoke goes to `smoke_sample5/`. Never `results/`. Each
+  folder's `run_mmlu_sample5.sh` runs 5 shards; `merge_mmlu_shards.py --sample sample5` merges
+  them and exits 1 unless the merged ids are exactly the sample's. Logs: absolute
+  paths in the model folder, appended. Halt markers `sample5_[shard<N>_]*_HALT.txt`, a smoke's
+  `smoke_sample5_*`; each run clears only its own prefix.
 - **Calls run serially in the main thread** (SIGALRM watchdog, re-armed per `CutRetry` stage);
   `--workers` above 1 is refused. Exit 1: failed or cut rows (resubmit); 2: an odd forced answer;
   3: thinking came back on — reasoning text, tokens or inline `<think>` (Qwen, Gemma: the shard stops
@@ -150,9 +151,11 @@ WP3. What is MMLU's own:
   after a call returned but before `call_with_retries` returns is written failed and `halted`, then
   re-called; a kill in `create` before the request leaves may overcount `attempts_without_usage` by 1.
 - **Without `--sample` nothing changed**: `test_sample10.py` checks the legacy code, files and
-  requests byte for byte against `1cc5bbd5`.
+  requests byte for byte against `1cc5bbd5`; B26 checks `sample5`. B7 pins Qwen's ceiling to PlanBench's settled wording: the 2026-11-19
+  rewording (`6612d4a7`) was PlanBench's own last rows only, and every sample keeps the old one.
 - **Smoke, 2026-11-15** (`--limit 3`, 39 rows each, all exit 0): Qwen's and Gemma's rows are from
-  the final code; the others' predate the last field renames, with identical requests.
+  the final code; the others' predate the last field renames, with identical requests. GPT,
+  `sample5 --limit 1`, 2026-11-30: 13 rows, exit 0.
 
 ## Its own traps
 

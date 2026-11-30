@@ -1,12 +1,13 @@
-"""DeepSeek flash — MMLU runner for the 10% sample rerun. **The project's Deepseek slot.**
+"""DeepSeek flash — MMLU runner for the sample rerun. **The project's Deepseek slot.**
 
-Exists only for the sample (`.claude/references/sample10-plan.md`, WP3): the 401 items of
-`../sample10.json`, written to `results_sample10/` (a `--limit` smoke to `smoke_sample10/`), every row
-carrying the per-row usage fields. No prompt, no scorer and no run loop here — all of that is
-`mmlu_eval_core.py`, identical for every model. **`deepseek_eval.py` and the flat `deepseek_*.csv`
-beside it are the legacy run and stay untouched**: that ran `deepseek-reasoner` on prompt v1 with no
-cap. **This runs `PROMPT_V2`** — one prompt for all five models, the user's decision of 2026-11-15 —
-under today's settled config (D1 = B), so its accuracy may not match the workbook.
+Exists only for the sample (`.claude/references/sample10-plan.md`, WP3): by default `sample5`, the
+204 items of `../sample5.json` (5%, the user, 2026-11-30), written to `results_sample5/` (a
+`--limit` smoke to `smoke_sample5/`), every row carrying the per-row usage fields. No prompt, no
+scorer and no run loop here — all of that is `mmlu_eval_core.py`, identical for every model.
+**`deepseek_eval.py` and the flat `deepseek_*.csv` beside it are the legacy run and stay
+untouched**: that ran `deepseek-reasoner` on prompt v1 with no cap. **This runs `PROMPT_V2`** — one
+prompt for all five models, the user's decision of 2026-11-15 — under today's settled config (D1 =
+B), so its accuracy may not match the workbook.
 
 **No thinking knob exists, so the cap goes in the prompt** (`model-parameters.md` rules 1 and 5,
 `prompt-ceiling.md`): `PROMPT_CEILING`, a system message before the question. It is a REQUEST, not a
@@ -85,7 +86,7 @@ def once(messages, model, params):
 
 
 if __name__ == "__main__":
-    args = core.sample_parser("MMLU 10% sample — DeepSeek flash (prompt ceiling on thinking)",
+    args = core.sample_parser("MMLU sample rerun — DeepSeek flash (prompt ceiling on thinking)",
                               "deepseek-flash").parse_args()
     raise SystemExit(core.run_sample(
         args, model_dir=MODEL_DIR, client=client, once=once, wanted=WANTED,

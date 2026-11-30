@@ -1,12 +1,13 @@
-"""Gemma 4 31B via DeepInfra — MMLU runner for the 10% sample rerun. **The project's Gemma slot.**
+"""Gemma 4 31B via DeepInfra — MMLU runner for the sample rerun. **The project's Gemma slot.**
 
-Exists only for the sample (`.claude/references/sample10-plan.md`, WP3): the 401 items of
-`../sample10.json`, written to `results_sample10/` (a `--limit` smoke to `smoke_sample10/`), every row
-carrying the per-row usage fields. No prompt, no scorer and no run loop here — all of that is
-`mmlu_eval_core.py`, identical for every model: `PROMPT_V2` as the user turn, `score_response` as the
-one scorer. **`MMLU_Gemma/` keeps the legacy script and the reported rows, untouched**: they ran on
-Together with thinking on; this is today's settled config instead (the user's D1 = B and D2 =
-DeepInfra, 2026-11-15), so its accuracy may not match the workbook.
+Exists only for the sample (`.claude/references/sample10-plan.md`, WP3): by default `sample5`, the
+204 items of `../sample5.json` (5%, the user, 2026-11-30), written to `results_sample5/` (a
+`--limit` smoke to `smoke_sample5/`), every row carrying the per-row usage fields. No prompt, no
+scorer and no run loop here — all of that is `mmlu_eval_core.py`, identical for every model:
+`PROMPT_V2` as the user turn, `score_response` as the one scorer. **`MMLU_Gemma/` keeps the legacy
+script and the reported rows, untouched**: they ran on Together with thinking on; this is today's
+settled config instead (the user's D1 = B and D2 = DeepInfra, 2026-11-15), so its accuracy may not
+match the workbook.
 
 **DeepInfra serves this checkpoint with thinking already off. Pass no reasoning parameter here**:
 DeepInfra accepts `reasoning_effort`, and passing it turns thinking back ON (`model-calls.md`,
@@ -19,7 +20,7 @@ DeepInfra accepts `reasoning_effort`, and passing it turns thinking back ON (`mo
 every call of the row summed by the core, `reasoning_tokens`, and `think_tag_calls` (inline `<think>`
 tags in the content). With thinking off all must be 0: any above 0 means thinking came back on — a request that grew a reasoning parameter, or DeepInfra
 changing the default — so the shard stops at that row: THINKING CAME BACK ON, the row saved,
-`sample10_[shard<N>_]THINKING_HALT.txt`, exit 3; a resubmit that finds the row stops again
+`sample5_[shard<N>_]THINKING_HALT.txt`, exit 3; a resubmit that finds the row stops again
 before calling any (`run_sample(forbid_thinking=True)`). The merge
 reports such rows too.
 """
@@ -50,7 +51,7 @@ def once(messages, model, params):
 
 
 if __name__ == "__main__":
-    args = core.sample_parser("MMLU 10% sample — Gemma 4 31B (DeepInfra, no reasoning parameter)",
+    args = core.sample_parser("MMLU sample rerun — Gemma 4 31B (DeepInfra, no reasoning parameter)",
                               "google/gemma-4-31B-it").parse_args()
     raise SystemExit(core.run_sample(
         args, model_dir=MODEL_DIR, client=client, once=once, wanted=WANTED,

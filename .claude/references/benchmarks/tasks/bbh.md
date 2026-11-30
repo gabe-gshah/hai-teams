@@ -85,22 +85,23 @@ deliberately not crossed: [bbh-scoring.md](bbh-scoring.md).**
 The rule of thumb worth carrying out of it: **a task at exactly 0.000 with `no_marker=0` and
 `empty=0` is a scorer bug, not a result.**
 
-## The 10% sample rerun — written 2026-11-15, not submitted
+## The sample rerun (5%, `sample5`) — written 2026-11-15, switched to 5% 2026-11-30, not submitted
 
-Criteria 1, 2, 3 and 6 for the five selected models on 484 of the 4,833 items (`sample10.json` at
-the bbh root). Method, scaling and the user's decisions: [sample10-plan.md](../../sample10-plan.md).
+Criteria 1, 2, 3 and 6 for the five selected models on 252 of the 4,833 items (`sample5.json` at
+the bbh root: 5%, the user, 2026-11-30; `sample10.json`, 484, stays and is not run). Method,
+scaling and the user's decisions: [sample10-plan.md](../../sample10-plan.md).
 **It runs today's settled config, not the one behind the numbers above** (the user's D1 = B) —
-per model in [bbh-parameters.md](bbh-parameters.md) § The 10% sample rerun.
+per model in [bbh-parameters.md](bbh-parameters.md) § The sample rerun.
 
 | Model | Folder | Runner |
 |---|---|---|
-| GPT | `BBH_GPT_5.6_Luna` | `gpt56luna_bbh_eval.py --sample sample10` |
-| Gemini | `BBH_Gemini_Flash3.5lite_OpenRouter` | `gemini35lite_bbh_eval.py --sample sample10` |
+| GPT | `BBH_GPT_5.6_Luna` | `gpt56luna_bbh_eval.py --sample sample5` |
+| Gemini | `BBH_Gemini_Flash3.5lite_OpenRouter` | `gemini35lite_bbh_eval.py --sample sample5` |
 | Qwen | `BBH_Qwen_DeepInfra` (new; `BBH_Qwen` untouched) | `qwen_di_bbh_sample.py` |
 | Gemma | `BBH_Gemma_DeepInfra` (new; `BBH_Gemma` untouched) | `gemma_di_bbh_sample.py` |
 | Deepseek | `BBH_Deepseek`, beside the legacy runner | `deepseek_bbh_sample.py` |
 
-- **A sample run reads and writes only `results_sample10/`** (`smoke_sample10/` under `--limit`),
+- **A sample run reads and writes only `results_<sample>/`** (`smoke_<sample>/` under `--limit`),
   `results/`'s layout; `idx` indexes the whole task. Each row has the per-row fields and the
   billed ledger of [evaluation-criteria.md](../../evaluation-criteria.md) § Per-row fields, booked
   as each response arrives: a reply with usage but no `choices` is billed, once.
@@ -114,23 +115,26 @@ per model in [bbh-parameters.md](bbh-parameters.md) § The 10% sample rerun.
   the run is written too**, with every call it had paid for: answered if its call had returned,
   else failed, with `halted` naming the stop ("SystemExit: 143").
   Exit 1 while any remain. The roll-up
-  `<slug>_bbh_overall.csv` is rebuilt from every task file: `complete 1` only at 484 rows, none
+  `<slug>_bbh_overall.csv` is rebuilt from every task file: `complete 1` only at 252 rows, none
   failed or unfinished, one config.
 - **Qwen and Gemma on DeepInfra must answer without thinking.** The first row whose calls return
-  `reasoning_content`, `<think>` tags in the content, or reasoning tokens halts the run: `sample10_THINKING_HALT.txt`, exit 3. A
+  `reasoning_content`, `<think>` tags in the content, or reasoning tokens halts the run: `sample5_THINKING_HALT.txt`, exit 3. A
   resubmit calls no row while that marker exists, or while a stored row shows thinking (the marker
-  is then rewritten). Other markers: `sample10_*_HALT.txt`, and `smoke_sample10_*` for `--limit`.
+  is then rewritten). Other markers: `sample5_*_HALT.txt`, and `smoke_sample5_*` for `--limit`.
 - **Serial, on the main thread; `--workers` is refused for `--sample`.** The watchdog is SIGALRM,
   which works nowhere else; the client's timeout is per read, and a trickling server defeats it.
 - **`test_bbh_sample10.py`**, Parts A to D. A: without `--sample`, the five legacy runners are
   identical to commit `1cc5bbd5` (files, requests, output). B: the sample path. C: the watchdog
-  against a blocked socket. D: the real sample runners through the SDK and a mock server. **A is
-  local-only** (it needs git; on Quest it prints SKIPPED). Only "ALL PASSED" is the full proof. Run
+  against a blocked socket. D: the real sample runners through the SDK and a mock server. B and D
+  run `sample10`, plus checks that `sample5` selects exactly its file and directories and that each
+  `run_bbh_sample5.sh` passes it (2026-11-30). **A is local-only** (it needs git; on Quest it
+  prints SKIPPED). Only "ALL PASSED" is the full proof. Run
   it with an arm64 Python that has `openai`; the laptop's default x86 `python3` cannot run `git`.
-- **Run order.** Smoke `--sample sample10 --limit 3` (60 rows a model, 2026-11-15); the user
-  verifies; one transfer — core, five runners, five `run_bbh_sample10.sh`, `sample10.json`, the test
-  — `md5sum` both sides; `sbatch run_bbh_sample10.sh` per model, from anywhere (absolute paths, logs
-  appended to `log_sample10.*` in the folder). Exit 1 = failed or unfinished rows (resubmit), 2 = a
+- **Run order.** Smoke `--sample sample10 --limit 3` (60 rows a model, 2026-11-15) and, for GPT,
+  `--sample sample5 --limit 1` (20 rows, 2026-11-30); the user verifies; one transfer — core, five
+  runners, five `run_bbh_sample5.sh`, `sample5.json`, the test — `md5sum` both sides;
+  `sbatch run_bbh_sample5.sh` per model, from anywhere (absolute paths, logs appended to
+  `log_sample5.*` in the folder). Exit 1 = failed or unfinished rows (resubmit), 2 = a
   forced answer to read, 3 = thinking came back. **Not on Quest yet**; whether Quest's `.env` has
   `DEEPINFRA_API_KEY` and `OPENROUTER_API_KEY`, and `/projects` resolves as written, is unverified.
 - **Known limits** (final review, 2026-11-19; none blocking): a SIGTERM inside

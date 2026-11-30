@@ -1,14 +1,14 @@
-"""Qwen3.5-9B via DeepInfra — MMLU runner for the 10% sample rerun. **The project's Qwen slot.**
+"""Qwen3.5-9B via DeepInfra — MMLU runner for the sample rerun. **The project's Qwen slot.**
 
-Exists only for the sample (`.claude/references/sample10-plan.md`, WP3): the 401 items of
-`../sample10.json`, written to `results_sample10/` (a `--limit` smoke to `smoke_sample10/`), every row
-carrying the per-row usage fields. No prompt, no scorer and no run loop here — all of that is
-`mmlu_eval_core.py`, identical for every model: `PROMPT_V2` as the user turn, `score_response` as the
-one scorer. This file is the client, the parameters and the wording of this model's three
-instructions. **`MMLU_Qwen/` keeps the legacy script and the reported rows, untouched**: they ran on
-Together with thinking on and no cap; this is today's settled config instead (the user's D1 = B and
-D2 = DeepInfra, 2026-11-15), so its accuracy may not match the workbook — the drift check says by
-how much.
+Exists only for the sample (`.claude/references/sample10-plan.md`, WP3): by default `sample5`, the
+204 items of `../sample5.json` (5%, the user, 2026-11-30), written to `results_sample5/` (a
+`--limit` smoke to `smoke_sample5/`), every row carrying the per-row usage fields. No prompt, no
+scorer and no run loop here — all of that is `mmlu_eval_core.py`, identical for every model:
+`PROMPT_V2` as the user turn, `score_response` as the one scorer. This file is the client, the
+parameters and the wording of this model's three instructions. **`MMLU_Qwen/` keeps the legacy
+script and the reported rows, untouched**: they ran on Together with thinking on and no cap; this is
+today's settled config instead (the user's D1 = B and D2 = DeepInfra, 2026-11-15), so its accuracy
+may not match the workbook — the drift check says by how much.
 
 **DeepInfra, not Together** — new Qwen runs use DeepInfra from 2026-11-04 (`model-calls.md`).
 **Reasoning off, by the provider's own switch:** `reasoning={"enabled": False}`, in `extra_body` (a
@@ -33,7 +33,7 @@ tokens/s; 8192 tokens at 12/s is ~680 s), and the client's own timeout sits abov
 reports no `reasoning_tokens` for this model, so the evidence is `reasoning_chars`: the
 `reasoning_content` of every call of the row, every stage included, summed by the core — and inline
 `<think>` tags in the content (`think_tag_calls`). Either above 0 and the switch did not hold: the shard stops at that row — THINKING CAME BACK ON, the row saved,
-`sample10_[shard<N>_]THINKING_HALT.txt`, exit 3; a resubmit that finds the row stops again
+`sample5_[shard<N>_]THINKING_HALT.txt`, exit 3; a resubmit that finds the row stops again
 before calling any — rather than run the rest on a config known wrong.
 """
 
@@ -86,7 +86,7 @@ def once(messages, model, params):
 
 
 if __name__ == "__main__":
-    args = core.sample_parser("MMLU 10% sample — Qwen3.5-9B (DeepInfra, reasoning off)",
+    args = core.sample_parser("MMLU sample rerun — Qwen3.5-9B (DeepInfra, reasoning off)",
                               "Qwen/Qwen3.5-9B").parse_args()
     raise SystemExit(core.run_sample(
         args, model_dir=MODEL_DIR, client=client, once=once, wanted=WANTED, fixed=FIXED,
