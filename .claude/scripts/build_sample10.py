@@ -27,8 +27,10 @@ import random
 import sys
 
 SEED = 20261106
-FRACTION = 0.10
-CREATED = "2026-11-15"
+# name -> (fraction, date drawn). sample10: the plan of 2026-11-15. sample5: the user's decision of
+# 2026-11-30 ("大的用 5%，小的用 10%") for BBH, MMLU and DocVQA; sample10 is kept, byte-identical.
+SAMPLES = {"sample10": (0.10, "2026-11-15"), "sample5": (0.05, "2026-11-30")}
+FRACTION, CREATED = SAMPLES["sample10"]
 RULE = "per stratum: ceil(fraction * N) items, random.Random('<seed>/<benchmark>/<stratum>').sample, ids sorted"
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -76,7 +78,8 @@ def docvqa():
     return "DocVQA", strata
 
 
-EXPECTED = {"bbh": (4833, 484), "mmlu": (3943, 401), "DocVQA": (5349, 539)}
+EXPECTED = {"sample10": {"bbh": (4833, 484), "mmlu": (3943, 401), "DocVQA": (5349, 539)},
+            "sample5": {"bbh": (4833, 252), "mmlu": (3943, 204), "DocVQA": (5349, 273)}}
 
 
 def render(folder, strata):
@@ -96,17 +99,21 @@ def render(folder, strata):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--check", action="store_true", help="compare with the files on disk; write nothing")
+    ap.add_argument("--name", default="sample10", choices=sorted(SAMPLES),
+                    help="which sample: sample10 (10%%) or sample5 (5%%); writes <benchmark>/<name>.json")
     args = ap.parse_args()
+    global FRACTION, CREATED
+    FRACTION, CREATED = SAMPLES[args.name]
     bad = 0
     for build in (bbh, mmlu, docvqa):
         folder, strata = build()
         text = render(folder, strata)
         doc = json.loads(text)
-        want_N, want_n = EXPECTED[folder]
-        if (doc["total_N"], doc["total_n"]) != (want_N, want_n):
+        want_N, want_n = EXPECTED[args.name][folder]
+        if (doc["total_N"], doc["total_n"] if want_n is not None else None) != (want_N, want_n):
             print(f"{folder}: N={doc['total_N']} n={doc['total_n']}, expected {want_N}/{want_n}")
             bad += 1
-        out = os.path.join(TASKS, folder, "sample10.json")
+        out = os.path.join(TASKS, folder, f"{args.name}.json")
         if args.check:
             same = os.path.exists(out) and open(out).read() == text
             print(f"{folder}: {'identical' if same else 'DIFFERS'} — {out}")

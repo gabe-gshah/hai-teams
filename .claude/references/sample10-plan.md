@@ -1,11 +1,15 @@
-<!-- size-budget: 19000 -->
+<!-- size-budget: 20000 -->
 <!-- One job: the 10% sample rerun, split into work packages separate agents can take. Larger than
      the default because each package must stand alone for an agent with no other context. Delete
      this file once the run is recorded and its lasting facts have moved to their references. -->
 # 10% sample rerun: plan and work packages
 
-Requested by the user, 2026-11-06. **Status, 2026-11-19: BBH, MMLU and DocVQA written and reviewed
-`safe-to-run`, waiting for the user's verification** (WP9). WP1–WP4 and their WP8 done; nothing is
+Requested by the user, 2026-11-06. **Fraction changed by the user, 2026-11-30: 5% for the large
+benchmarks (BBH, MMLU, DocVQA, NegotiationToM), 10% for EmoBench** ("大的用 5%，小的用 10%"). The 5%
+files are `sample5.json` (`build_sample10.py --name sample5`). `sample10.json` stays,
+byte-identical, but is not run. **Status, 2026-11-19: BBH, MMLU and DocVQA written and reviewed
+`safe-to-run` for sample10**; they now need the sample5 switch (WP4b), then the user's verification
+(WP9). WP1–WP4 and their WP8 done; nothing is
 on Quest. Open with the user: MMLU's scorer gives `Final Answer: <B>` 0 ([mmlu.md](benchmarks/tasks/mmlu.md)).
 EmoBench, NegotiationToM and the report (WP5, WP6, WP7) not started.
 
@@ -34,13 +38,13 @@ sub-benchmark, then scale up to estimate the full benchmark's cost.
 
 | Benchmark | Items | Sample | Strata | Models to run | Calls |
 |---|---|---|---|---|---|
-| BBH | 4,833 | 484 | 20 tasks | GPT, Gemini, Qwen, Gemma, Deepseek | 2,420 |
-| MMLU | 3,943 | 401 | 13 subjects | GPT, Gemini, Qwen, Gemma, Deepseek | 2,005 |
-| DocVQA | 5,349 | 539 | 9 question types | GPT, Gemini, Qwen, Gemma | 2,156 |
-| EmoBench | 400 | 41 | 8 categories | Gemini, Qwen, Gemma, Deepseek | 164 |
-| NegotiationToM | [its page](benchmarks/interpersonal/negotiationtom.md) | 238 of 2,380 dialogues, about 1,414 rows | 3 tasks | Qwen, Gemma, Deepseek | about 4,240 |
+| BBH | 4,833 | 252 (5%, `sample5.json`) | 20 tasks | GPT, Gemini, Qwen, Gemma, Deepseek | 1,260 |
+| MMLU | 3,943 | 204 (5%) | 13 subjects | GPT, Gemini, Qwen, Gemma, Deepseek | 1,020 |
+| DocVQA | 5,349 | 273 (5%) | 9 question types | GPT, Gemini, Qwen, Gemma | 1,092 |
+| EmoBench | 400 | 41 (10%) | 8 categories | Gemini, Qwen, Gemma, Deepseek | 164 |
+| NegotiationToM | [its page](benchmarks/interpersonal/negotiationtom.md) | 119 of 2,380 dialogues (5%), about 710 rows | 3 tasks | Qwen, Gemma, Deepseek | about 2,120 |
 
-That is 21 runs and about 11,000 calls. **Dollar cost is not known yet**; WP7 projects it from the
+That is 21 runs and about 5,700 calls. **Dollar cost is not known yet**; WP7 projects it from the
 smoke rows before anyone submits.
 
 **What does not rerun, and why:**
@@ -172,8 +176,9 @@ each stratum has its own generator, seeded `"<seed>/<benchmark>/<stratum>"`.
 | EmoBench | English only: EA `category`, EU `coarse_category` | `qid` |
 | NegotiationToM | none needed; sample whole dialogues | `dialogue_id` |
 
-**NegotiationToM:** use the format of `criteria_subsample.json` (`dialogue_ids`), taking the first 238
-of the same `random.Random(42)` order. That contains the existing 150 and the 238-dialogue pilot set.
+**NegotiationToM:** use the format of `criteria_subsample.json` (`dialogue_ids`), taking the first
+**119** (5%, the user, 2026-11-30) of the same `random.Random(42)` order. That makes it a subset of the
+existing 150. The 238 written for 10% are superseded.
 Record rows per task, because the scaling needs them.
 
 **Done:** counts match § What runs, rerunning the script gives byte-identical files, every id exists in
@@ -198,6 +203,20 @@ Exit 1 means failed or cut rows, so resubmit. Exit 2 means a forced answer to re
 Qwen or Gemma came back thinking: **archive `results_sample10/`, do not resubmit**, since the
 config is no longer the settled one. Smoke rows are in each folder's `smoke_sample10/`, not
 committed.
+
+## WP4b · BBH, MMLU, DocVQA to sample5 (the user, 2026-11-30)
+
+The reviewed sample10 code is reused. Only what selects the sample changes, and without `--sample`
+nothing may change.
+- MMLU and DocVQA cores: add `sample5` to `SAMPLES`. The BBH core already takes any `sample<N>`.
+- Sample-only runners and `sample_parser`: default to `sample5` where a default exists.
+  `merge_mmlu_shards.py` takes `--sample sample5`.
+- sbatch: `git mv run_*_sample10.sh run_*_sample5.sh`, pass `--sample sample5`, and re-size the
+  counts and wall time in the comments (252 / 204 / 273 items).
+- Tests: every existing test still passes, plus a check per core that `sample5` loads, selects
+  exactly `sample5.json`'s ids, and writes `results_sample5/` / `smoke_sample5/`.
+- Smoke: one model per benchmark, `--sample sample5 --limit 1`. Then the benchmark pages' sample
+  sections give the new counts.
 
 ## WP5 · EmoBench
 
