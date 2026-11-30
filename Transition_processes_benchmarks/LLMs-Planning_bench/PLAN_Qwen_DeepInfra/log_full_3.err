@@ -9,3 +9,9 @@ APIStatusError: Error code: 402 - {'error': {'message': 'You need positive balan
 
 aborting: Qwen/Qwen3.5-9B stopped on billing. Rows written empty are retried on resume (load_checkpoint skips only non-empty rows), so a plain resubmit is safe once the cause is fixed.
 [2026-11-19T19:19:24.942] error: *** JOB 9395258 ON qnode0510 CANCELLED AT 2026-11-19T19:19:24 DUE to SIGNAL Terminated ***
+
+!!! FAILURE HALT [Qwen/Qwen3.5-9B] 2026-11-23 01:42:39
+10 consecutive rows failed every attempt
+
+aborting: Qwen/Qwen3.5-9B stopped on failure. Rows written empty are retried on resume (load_checkpoint skips only non-empty rows), so a plain resubmit is safe once the cause is fixed.
+[2026-11-30T14:48:15.209] error: *** JOB 4321512 ON qnode0496 CANCELLED AT 2026-11-30T14:48:15 DUE to SIGNAL Terminated ***

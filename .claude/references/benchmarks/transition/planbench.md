@@ -369,6 +369,21 @@ as billing this time.
 - The 390 rows are resubmitted with `--carry-prompt-change --save-every 1` (above). The set they
   finish will hold two configs, and only these two unscored slices carry the new one.
 
+**Qwen's tail, 2026-11-22 to 11-30, closed by the user's decision: the rest count as 0.**
+- Job 9937792 ran. On 11-23, DeepInfra returned 429 "Model busy" and timed out at 900 s, and shards
+  1, 3 and 4 wrote `FAILURE_HALT` after 10 failed rows in a row. They were resubmitted as job
+  3600264 once a probe passed.
+- By 11-24 all 15,568 rows were written, 21 of them empty. These were obfuscated rows where every
+  call hit the 900 s limit five times.
+- A refill (job 4321496) was cancelled after 4 minutes on the user's word: "qwen的这些不用管 按照0分计算".
+- **Final: 15,564 rows, 15 empty and 4 missing, all obfuscated (unscored).** Two configs, as
+  declared: 386 rows under the new wording, 370 of them cut and 359 forced. 18 files md5-pulled.
+  Score unchanged, 7,654 / 15,076 (0.508, scorer v2).
+- **Why rows went missing (a known limit, not fixed):** a resume keeps an empty row out of the
+  records until its call returns. With `--save-every 1`, the first refilled row's save rewrote shards
+  3 and 4 without their two still-empty rows. Only content-free rows can vanish this way, and the
+  next resume calls them again.
+
 Once topped up, resubmit all five shards on `long` with `--open-mode=append`.
 
 **Pilot submitted 2026-11-11 14:44** (arrays 8157873 GPT, 8157875 Gemini, 8157876 Gemma, 8157877
