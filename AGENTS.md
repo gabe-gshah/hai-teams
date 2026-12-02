@@ -101,7 +101,8 @@ follow, Codex included. A workflow named beside one runs that whole stretch in C
 | A selected model has not run a sheet | its cell stays blank. Never borrow the number of the model that used to hold the slot | `PLAN.md` § Two workbooks |
 | The commit is blocked by the doc check | read the finding first, then fix it or declare it with a reason | `doc-check.md` |
 | "Have we hit this before?" | grep the benchmark's own notes (named on its page), `Interpersonal_processes_benchmarks/NegotiationToM/ISSUES.md` (false alarms at the end), `provider-gotchas.md` | — |
-| A task is done | the sync pass: `check_docs.py` → stage **explicit paths** → commit → push `origin` and `backup`; plus `md5sum` on Quest if code that lives there changed. Never `git add -A`; never push `upstream` | **`sync-pass`** |
+| A task is done | the sync pass: `check_docs.py` → stage **explicit paths** → commit → `git push backup main && python3 .claude/scripts/push_origin.py`; plus `md5sum` on Quest if code that lives there changed. Never `git add -A`; never push `upstream` | **`sync-pass`** |
+| git says main and `origin/main` have diverged, or a push to `origin` is refused | expected: origin is main without `.claude/` and `.githooks/`, rebuilt by `push_origin.py`. Run it; never `git push origin` or `git pull origin` | `sync-and-consistency.md` § Layer 3 |
 
 ## Habits — each one cost a session
 

@@ -278,8 +278,9 @@ follows, and none holds a benchmark-specific path — so they are adapted to a t
   recorded each copy's upstream URL and commit is no longer in the tree**, so vendored provenance is
   currently unrecorded — re-establish it before relying on any claim about which upstream a folder
   came from.
-- **Remotes:** `origin` and `backup` are ours and both get pushed; `upstream` (cpzambo/hai-teams) is
-  the collaborator's and is fetch-only in practice.
+- **Remotes:** `origin` and `backup` are ours; `backup` gets everything, `origin` gets main without
+  `.claude/` and `.githooks/` (since 2026-12-01, `push_origin.py`). `upstream` (cpzambo/hai-teams) is
+  the collaborator's and is never pushed to.
 
 ## Open work
 
