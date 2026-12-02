@@ -34,6 +34,8 @@ previous version of this page got wrong (see the note under the table).
 | **`gpt-5.6-luna`** *(current OpenAI slot, not yet run)* | OpenAI Chat Completions | [`gpt56luna_bbh_eval.py`](../../../../Tasks_benchmarks/bbh/BBH_GPT_5.6_Luna/gpt56luna_bbh_eval.py#L44) | — | `16384` **as `max_completion_tokens`** | `42` | `reasoning_effort="low"` | `300` | — | `0` |
 | **`google/gemini-3.5-flash-lite`** *(current Gemini slot, not yet run)* | OpenRouter, OpenAI-compatible | [`gemini35lite_bbh_eval.py`](../../../../Tasks_benchmarks/bbh/BBH_Gemini_Flash3.5lite_OpenRouter/gemini35lite_bbh_eval.py#L50) | — | `8192` | `42` | `extra_body={"reasoning": {"effort": "minimal"}}` | `300` | — | `0` |
 
+**The Gemma and Qwen rows are not what wrote every reported cell** (found 2026-12-01). The tasks still on Together rows (Qwen 7, Gemma 15) came from the older `*_eval.py` / `*_finish.py` pair, whose caps differed — Qwen 8192 / 12500, Gemma 12500 / 12000 — and which pass wrote each row is not recorded; the rest were rerun on DeepInfra. The workbook's `Big Bench Hard` sheet states this under its scores.
+
 **The last two rows are asked-for, not confirmed.** Both runners `negotiate` their surface at
 startup rather than trusting this table — `gpt-5.6-luna` refuses `max_tokens` by name and refuses
 the *value* `reasoning_effort="minimal"` — and each writes `results/negotiated_params.json` with
