@@ -1,0 +1,12 @@
+
+!!! FAILURE HALT [Qwen/Qwen3.5-9B] 2026-11-15 03:06:39
+10 consecutive rows failed every attempt
+
+aborting: Qwen/Qwen3.5-9B stopped on failure. Rows written empty are retried on resume (load_checkpoint skips only non-empty rows), so a plain resubmit is safe once the cause is fixed.
+
+!!! BILLING HALT [Qwen/Qwen3.5-9B] 2026-11-18 23:47:01
+APIStatusError: Error code: 402 - {'error': {'message': 'You need positive balance to do inference. Please add balance manually or setup top-up', 'type': 'invalid_request_error', 'param': None, 'code': None}}
+
+aborting: Qwen/Qwen3.5-9B stopped on billing. Rows written empty are retried on resume (load_checkpoint skips only non-empty rows), so a plain resubmit is safe once the cause is fixed.
+[2026-11-19T19:19:24.942] error: *** JOB 9395257 ON qnode0495 CANCELLED AT 2026-11-19T19:19:24 DUE to SIGNAL Terminated ***
+[2026-11-30T14:48:15.210] error: *** JOB 4321511 ON qnode0471 CANCELLED AT 2026-11-30T14:48:15 DUE to SIGNAL Terminated ***

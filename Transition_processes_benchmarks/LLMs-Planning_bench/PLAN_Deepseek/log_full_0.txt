@@ -1,0 +1,371 @@
+negotiating parameter surface for deepseek-flash ...
+  accepted: {'temperature': 0, 'max_tokens': 16384, 'seed': 42}
+3114 rows in this shard (53 slices), 3114 to call -> /gpfs/projects/p32983/Transition_processes_benchmarks/LLMs-Planning_bench/PLAN_Deepseek/results/deepseek-flash_shard0of5.jsonl
+  20/3114  [blocksworld/task_1_plan_generation]
+  40/3114  [blocksworld/task_1_plan_generation]
+  60/3114  [blocksworld/task_1_plan_generation]
+  80/3114  [blocksworld/task_1_plan_generation]
+  100/3114  [blocksworld/task_1_plan_generation]
+  120/3114  [blocksworld/task_2_plan_optimality]
+  140/3114  [blocksworld/task_2_plan_optimality]
+  160/3114  [blocksworld/task_2_plan_optimality]
+  180/3114  [blocksworld/task_2_plan_optimality]
+  200/3114  [blocksworld/task_2_plan_optimality]
+  220/3114  [blocksworld/task_3_plan_verification]
+  240/3114  [blocksworld/task_3_plan_verification]
+  260/3114  [blocksworld/task_3_plan_verification]
+  280/3114  [blocksworld/task_3_plan_verification]
+  300/3114  [blocksworld/task_3_plan_verification]
+  320/3114  [blocksworld/task_4_plan_reuse]
+  340/3114  [blocksworld/task_4_plan_reuse]
+  360/3114  [blocksworld/task_4_plan_reuse]
+  380/3114  [blocksworld/task_4_plan_reuse]
+  400/3114  [blocksworld/task_4_plan_reuse]
+  420/3114  [blocksworld/task_5_plan_generalization]
+  440/3114  [blocksworld/task_5_plan_generalization]
+  460/3114  [blocksworld/task_5_plan_generalization]
+  480/3114  [blocksworld/task_5_plan_generalization]
+  500/3114  [blocksworld/task_5_plan_generalization]
+  520/3114  [blocksworld/task_6_replanning]
+  540/3114  [blocksworld/task_6_replanning]
+  560/3114  [blocksworld/task_6_replanning]
+  580/3114  [blocksworld/task_6_replanning]
+  600/3114  [blocksworld/task_6_replanning]
+  620/3114  [blocksworld/task_7_plan_execution]
+  640/3114  [blocksworld/task_7_plan_execution]
+  660/3114  [blocksworld/task_7_plan_execution]
+  680/3114  [blocksworld/task_7_plan_execution]
+  700/3114  [blocksworld/task_7_plan_execution]
+  720/3114  [blocksworld/task_8_1_goal_shuffling]
+  740/3114  [blocksworld/task_8_1_goal_shuffling]
+  760/3114  [blocksworld/task_8_1_goal_shuffling]
+  780/3114  [blocksworld/task_8_1_goal_shuffling]
+  800/3114  [blocksworld/task_8_1_goal_shuffling]
+  820/3114  [blocksworld/task_8_2_full_to_partial]
+  840/3114  [blocksworld/task_8_2_full_to_partial]
+  860/3114  [blocksworld/task_8_2_full_to_partial]
+  880/3114  [blocksworld/task_8_2_full_to_partial]
+  900/3114  [blocksworld/task_8_2_full_to_partial]
+  920/3114  [blocksworld/task_8_3_partial_to_full]
+  940/3114  [blocksworld/task_8_3_partial_to_full]
+  960/3114  [blocksworld/task_8_3_partial_to_full]
+  980/3114  [blocksworld/task_8_3_partial_to_full]
+  1000/3114  [blocksworld/task_8_3_partial_to_full]
+  1020/3114  [blocksworld_3/task_1_plan_generation]
+  1040/3114  [blocksworld_3/task_2_plan_optimality]
+  1060/3114  [blocksworld_3/task_3_plan_verification]
+  1080/3114  [blocksworld_3/task_3_plan_verification_with_llm_plans]
+  1100/3114  [blocksworld_3/task_4_plan_reuse]
+  1120/3114  [blocksworld_3/task_5_plan_generalization]
+  1140/3114  [blocksworld_3/task_6_replanning]
+  1160/3114  [blocksworld_3/task_7_plan_execution]
+  1180/3114  [blocksworld_3/task_8_1_goal_shuffling]
+  1200/3114  [blocksworld_3/task_8_2_full_to_partial]
+  1220/3114  [blocksworld_3/task_8_3_partial_to_full]
+  1240/3114  [depots/task_1_plan_generation]
+  1260/3114  [depots/task_1_plan_generation]
+  1280/3114  [depots/task_1_plan_generation]
+  1300/3114  [depots/task_1_plan_generation]
+  1320/3114  [depots/task_1_plan_generation]
+  1340/3114  [logistics/task_1_plan_generation]
+  1360/3114  [logistics/task_1_plan_generation]
+  1380/3114  [logistics/task_2_plan_optimality]
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry: 15321 tokens, finish=stop
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry reached the cap too (16384 tokens): forced answer
+[deepseek-flash] forced answer: 566 tokens, finish=stop, reasoning 0 chars
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry reached the cap too (16384 tokens): forced answer
+[deepseek-flash] forced answer: 477 tokens, finish=stop, reasoning 0 chars
+  1400/3114  [logistics/task_2_plan_optimality]
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry reached the cap too (16384 tokens): forced answer
+[deepseek-flash] forced answer: 263 tokens, finish=stop, reasoning 0 chars
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry reached the cap too (16384 tokens): forced answer
+[deepseek-flash] forced answer: 519 tokens, finish=stop, reasoning 0 chars
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry reached the cap too (16384 tokens): forced answer
+[deepseek-flash] forced answer: 611 tokens, finish=stop, reasoning 0 chars
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry: 11780 tokens, finish=stop
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry: 14818 tokens, finish=stop
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry: 15902 tokens, finish=stop
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry: 13890 tokens, finish=stop
+  1420/3114  [logistics/task_2_plan_optimality]
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry: 14765 tokens, finish=stop
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry: 12157 tokens, finish=stop
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry reached the cap too (16384 tokens): forced answer
+[deepseek-flash] forced answer: 595 tokens, finish=stop, reasoning 0 chars
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry: 12175 tokens, finish=stop
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry reached the cap too (16384 tokens): forced answer
+[deepseek-flash] forced answer: 702 tokens, finish=stop, reasoning 0 chars
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry reached the cap too (16384 tokens): forced answer
+[deepseek-flash] forced answer: 704 tokens, finish=stop, reasoning 0 chars
+  1440/3114  [logistics/task_3_plan_verification]
+  1460/3114  [logistics/task_3_plan_verification]
+  1480/3114  [logistics/task_3_plan_verification]
+  1500/3114  [logistics/task_4_plan_reuse]
+  1520/3114  [logistics/task_4_plan_reuse]
+  1540/3114  [logistics/task_4_plan_reuse]
+  1560/3114  [logistics/task_6_replanning]
+  1580/3114  [logistics/task_6_replanning]
+  1600/3114  [logistics/task_6_replanning]
+  1620/3114  [logistics/task_7_plan_execution]
+  1640/3114  [logistics/task_7_plan_execution]
+  1660/3114  [logistics/task_7_plan_execution]
+  1680/3114  [logistics/task_8_1_goal_shuffling]
+  1700/3114  [logistics/task_8_1_goal_shuffling]
+  1720/3114  [logistics/task_8_1_goal_shuffling]
+  1740/3114  [logistics/task_8_2_full_to_partial]
+  1760/3114  [logistics/task_8_2_full_to_partial]
+  1780/3114  [logistics/task_8_3_partial_to_full]
+  1800/3114  [logistics/task_8_3_partial_to_full]
+  1820/3114  [logistics/task_8_3_partial_to_full]
+  1840/3114  [mystery_blocksworld/task_1_plan_generation]
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry: 5540 tokens, finish=stop
+  1860/3114  [mystery_blocksworld/task_1_plan_generation]
+  1880/3114  [mystery_blocksworld/task_1_plan_generation]
+  1900/3114  [mystery_blocksworld/task_1_plan_generation]
+  1920/3114  [mystery_blocksworld/task_1_plan_generation]
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry: 7986 tokens, finish=stop
+  1940/3114  [mystery_blocksworld/task_2_plan_optimality]
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry reached the cap too (16384 tokens): forced answer
+[deepseek-flash] forced answer: 73 tokens, finish=stop, reasoning 0 chars
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry: 13600 tokens, finish=stop
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry: 11010 tokens, finish=stop
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry reached the cap too (16384 tokens): forced answer
+[deepseek-flash] forced answer: 99 tokens, finish=stop, reasoning 0 chars
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry reached the cap too (16384 tokens): forced answer
+[deepseek-flash] forced answer: 99 tokens, finish=stop, reasoning 0 chars
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry reached the cap too (16384 tokens): forced answer
+[deepseek-flash] forced answer: 85 tokens, finish=stop, reasoning 0 chars
+  1960/3114  [mystery_blocksworld/task_2_plan_optimality]
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry reached the cap too (16384 tokens): forced answer
+[deepseek-flash] forced answer: 73 tokens, finish=stop, reasoning 0 chars
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry reached the cap too (16384 tokens): forced answer
+[deepseek-flash] forced answer: 73 tokens, finish=stop, reasoning 0 chars
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry reached the cap too (16384 tokens): forced answer
+[deepseek-flash] forced answer: 61 tokens, finish=stop, reasoning 0 chars
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry: 9337 tokens, finish=stop
+  1980/3114  [mystery_blocksworld/task_2_plan_optimality]
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry reached the cap too (16384 tokens): forced answer
+[deepseek-flash] forced answer: 89 tokens, finish=stop, reasoning 0 chars
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry reached the cap too (16384 tokens): forced answer
+[deepseek-flash] forced answer: 115 tokens, finish=stop, reasoning 0 chars
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry: 16181 tokens, finish=stop
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry reached the cap too (16384 tokens): forced answer
+[deepseek-flash] forced answer: 69 tokens, finish=stop, reasoning 0 chars
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry: 14603 tokens, finish=stop
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry reached the cap too (16384 tokens): forced answer
+[deepseek-flash] forced answer: 83 tokens, finish=stop, reasoning 0 chars
+  2000/3114  [mystery_blocksworld/task_2_plan_optimality]
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry: 14893 tokens, finish=stop
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry reached the cap too (16384 tokens): forced answer
+[deepseek-flash] forced answer: 87 tokens, finish=stop, reasoning 0 chars
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry reached the cap too (16384 tokens): forced answer
+[deepseek-flash] forced answer: 87 tokens, finish=stop, reasoning 0 chars
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry reached the cap too (16384 tokens): forced answer
+[deepseek-flash] forced answer: 87 tokens, finish=stop, reasoning 0 chars
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry reached the cap too (16384 tokens): forced answer
+[deepseek-flash] forced answer: 71 tokens, finish=stop, reasoning 0 chars
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry reached the cap too (16384 tokens): forced answer
+[deepseek-flash] forced answer: 75 tokens, finish=stop, reasoning 0 chars
+  2020/3114  [mystery_blocksworld/task_2_plan_optimality]
+[deepseek-flash] API error (1/5): APIStatusError: Error code: 402 - {'error': {'message': 'Insufficient Balance (request_id: 29f4f68b-b559-422e-a66a-ae2712d49ce0)', 'type': 'insufficient_balance_error', 'param': None, 'code': 'invalid_request_error'}}
+
+calls: {'ok': 2024, 'empty': 0, 'interrupted': 0, 'errors': 1, 'timeouts': 0, 'failed_rows': 0}  elapsed 29648s
+[startup] cleared stale shard0_BILLING_HALT.txt
+negotiating parameter surface for deepseek-flash ...
+  accepted: {'temperature': 0, 'max_tokens': 16384, 'seed': 42}
+  resume deepseek-flash_shard0of5.jsonl: 2024 done, 0 empty row(s) to retry
+3114 rows in this shard (53 slices), 1090 to call -> /gpfs/projects/p32983/Transition_processes_benchmarks/LLMs-Planning_bench/PLAN_Deepseek/results/deepseek-flash_shard0of5.jsonl
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry reached the cap too (16384 tokens): forced answer
+[deepseek-flash] forced answer: 101 tokens, finish=stop, reasoning 0 chars
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry reached the cap too (16384 tokens): forced answer
+[deepseek-flash] forced answer: 99 tokens, finish=stop, reasoning 0 chars
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry: 13049 tokens, finish=stop
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry reached the cap too (16384 tokens): forced answer
+[deepseek-flash] forced answer: 117 tokens, finish=stop, reasoning 0 chars
+  2044/3114  [mystery_blocksworld/task_3_plan_verification]
+  2064/3114  [mystery_blocksworld/task_3_plan_verification]
+  2084/3114  [mystery_blocksworld/task_3_plan_verification]
+  2104/3114  [mystery_blocksworld/task_3_plan_verification]
+  2124/3114  [mystery_blocksworld/task_3_plan_verification]
+  2144/3114  [mystery_blocksworld/task_4_plan_reuse]
+  2164/3114  [mystery_blocksworld/task_4_plan_reuse]
+  2184/3114  [mystery_blocksworld/task_4_plan_reuse]
+  2204/3114  [mystery_blocksworld/task_4_plan_reuse]
+  2224/3114  [mystery_blocksworld/task_4_plan_reuse]
+  2244/3114  [mystery_blocksworld/task_5_plan_generalization]
+  2264/3114  [mystery_blocksworld/task_5_plan_generalization]
+  2284/3114  [mystery_blocksworld/task_5_plan_generalization]
+  2304/3114  [mystery_blocksworld/task_5_plan_generalization]
+  2324/3114  [mystery_blocksworld/task_5_plan_generalization]
+  2344/3114  [mystery_blocksworld/task_6_replanning]
+  2364/3114  [mystery_blocksworld/task_6_replanning]
+  2384/3114  [mystery_blocksworld/task_6_replanning]
+  2404/3114  [mystery_blocksworld/task_6_replanning]
+  2424/3114  [mystery_blocksworld/task_6_replanning]
+  2444/3114  [mystery_blocksworld/task_7_plan_execution]
+  2464/3114  [mystery_blocksworld/task_7_plan_execution]
+  2484/3114  [mystery_blocksworld/task_7_plan_execution]
+  2504/3114  [mystery_blocksworld/task_7_plan_execution]
+  2524/3114  [mystery_blocksworld/task_7_plan_execution]
+  2544/3114  [mystery_blocksworld/task_8_1_goal_shuffling]
+  2564/3114  [mystery_blocksworld/task_8_1_goal_shuffling]
+  2584/3114  [mystery_blocksworld/task_8_1_goal_shuffling]
+  2604/3114  [mystery_blocksworld/task_8_1_goal_shuffling]
+  2624/3114  [mystery_blocksworld/task_8_1_goal_shuffling]
+  2644/3114  [mystery_blocksworld/task_8_2_full_to_partial]
+  2664/3114  [mystery_blocksworld/task_8_2_full_to_partial]
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry: 4160 tokens, finish=stop
+  2684/3114  [mystery_blocksworld/task_8_2_full_to_partial]
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry: 1693 tokens, finish=stop
+  2704/3114  [mystery_blocksworld/task_8_2_full_to_partial]
+  2724/3114  [mystery_blocksworld/task_8_2_full_to_partial]
+  2744/3114  [mystery_blocksworld/task_8_3_partial_to_full]
+  2764/3114  [mystery_blocksworld/task_8_3_partial_to_full]
+  2784/3114  [mystery_blocksworld/task_8_3_partial_to_full]
+  2804/3114  [mystery_blocksworld/task_8_3_partial_to_full]
+  2824/3114  [mystery_blocksworld/task_8_3_partial_to_full]
+  2844/3114  [mystery_blocksworld_3/task_1_plan_generation]
+  2864/3114  [mystery_blocksworld_3/task_2_plan_optimality]
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry: 12920 tokens, finish=stop
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry: 11372 tokens, finish=stop
+  2884/3114  [mystery_blocksworld_3/task_3_plan_verification]
+  2904/3114  [mystery_blocksworld_3/task_4_plan_reuse]
+  2924/3114  [mystery_blocksworld_3/task_6_replanning]
+  2944/3114  [mystery_blocksworld_3/task_7_plan_execution]
+  2964/3114  [mystery_blocksworld_3/task_8_1_goal_shuffling]
+  2984/3114  [mystery_blocksworld_3/task_8_2_full_to_partial]
+  3004/3114  [mystery_blocksworld_3/task_8_3_partial_to_full]
+  3024/3114  [obfuscated_deceptive_logistics/task_1_plan_generation]
+  3044/3114  [obfuscated_deceptive_logistics/task_1_plan_generation]
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry: 13425 tokens, finish=stop
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry reached the cap too (16384 tokens): forced answer
+[deepseek-flash] forced answer: 683 tokens, finish=stop, reasoning 0 chars
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry: 13801 tokens, finish=stop
+  3064/3114  [obfuscated_deceptive_logistics/task_1_plan_generation]
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry: 13137 tokens, finish=stop
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry: 14470 tokens, finish=stop
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry: 15152 tokens, finish=stop
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry reached the cap too (16384 tokens): forced answer
+[deepseek-flash] forced answer: 325 tokens, finish=stop, reasoning 0 chars
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry reached the cap too (16384 tokens): forced answer
+[deepseek-flash] forced answer: 467 tokens, finish=stop, reasoning 0 chars
+  3084/3114  [obfuscated_deceptive_logistics/task_2_plan_optimality]
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry reached the cap too (16384 tokens): forced answer
+[deepseek-flash] forced answer: 124 tokens, finish=stop, reasoning 0 chars
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry reached the cap too (16384 tokens): forced answer
+[deepseek-flash] forced answer: 259 tokens, finish=stop, reasoning 0 chars
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry reached the cap too (16384 tokens): forced answer
+[deepseek-flash] forced answer: 185 tokens, finish=stop, reasoning 0 chars
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry: 15092 tokens, finish=stop
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry reached the cap too (16384 tokens): forced answer
+[deepseek-flash] forced answer: 294 tokens, finish=stop, reasoning 0 chars
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry reached the cap too (16384 tokens): forced answer
+[deepseek-flash] forced answer: 333 tokens, finish=stop, reasoning 0 chars
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry reached the cap too (16384 tokens): forced answer
+[deepseek-flash] forced answer: 348 tokens, finish=stop, reasoning 0 chars
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry reached the cap too (16384 tokens): forced answer
+[deepseek-flash] forced answer: 353 tokens, finish=stop, reasoning 0 chars
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry reached the cap too (16384 tokens): forced answer
+[deepseek-flash] forced answer: 425 tokens, finish=stop, reasoning 0 chars
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry reached the cap too (16384 tokens): forced answer
+[deepseek-flash] forced answer: 427 tokens, finish=stop, reasoning 0 chars
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry reached the cap too (16384 tokens): forced answer
+[deepseek-flash] forced answer: 417 tokens, finish=stop, reasoning 0 chars
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry reached the cap too (16384 tokens): forced answer
+[deepseek-flash] forced answer: 308 tokens, finish=stop, reasoning 0 chars
+  3104/3114  [obfuscated_deceptive_logistics/task_2_plan_optimality]
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry reached the cap too (16384 tokens): forced answer
+[deepseek-flash] forced answer: 333 tokens, finish=stop, reasoning 0 chars
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry reached the cap too (16384 tokens): forced answer
+[deepseek-flash] forced answer: 316 tokens, finish=stop, reasoning 0 chars
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry reached the cap too (16384 tokens): forced answer
+[deepseek-flash] forced answer: 417 tokens, finish=stop, reasoning 0 chars
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry reached the cap too (16384 tokens): forced answer
+[deepseek-flash] forced answer: 515 tokens, finish=stop, reasoning 0 chars
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry reached the cap too (16384 tokens): forced answer
+[deepseek-flash] forced answer: 504 tokens, finish=stop, reasoning 0 chars
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry reached the cap too (16384 tokens): forced answer
+[deepseek-flash] forced answer: 347 tokens, finish=stop, reasoning 0 chars
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry reached the cap too (16384 tokens): forced answer
+[deepseek-flash] forced answer: 447 tokens, finish=stop, reasoning 0 chars
+[deepseek-flash] reply reached the cap (16384 tokens): called again with the retry ceiling
+[deepseek-flash] retry reached the cap too (16384 tokens): forced answer
+[deepseek-flash] forced answer: 420 tokens, finish=stop, reasoning 0 chars
+
+calls: {'ok': 1090, 'empty': 0, 'interrupted': 0, 'errors': 0, 'timeouts': 0, 'failed_rows': 0}  elapsed 25477s
+
+health [deepseek-flash] full: rows=15455/15568 empty=0 length=1 cut_retry=366 forced=214 forced_reasoned=0 interrupted=0 configs=1 COMPLETE=0

@@ -1,0 +1,10 @@
+
+!!! BILLING HALT [deepseek-flash] 2026-11-14 03:40:57
+APIStatusError: Error code: 402 - {'error': {'message': 'Insufficient Balance (request_id: e1fc0051-597b-431c-9542-e397ef75e975)', 'type': 'insufficient_balance_error', 'param': None, 'code': 'invalid_request_error'}}
+
+aborting: deepseek-flash stopped on billing. Rows written empty are retried on resume (load_checkpoint skips only non-empty rows), so a plain resubmit is safe once the cause is fixed.
+
+!!! BILLING HALT [deepseek-flash] 2026-11-16 00:35:17
+APIStatusError: Error code: 402 - {'error': {'message': 'Insufficient Balance (request_id: f82e0cee-8934-4136-8b03-3655cb6451b3)', 'type': 'insufficient_balance_error', 'param': None, 'code': 'invalid_request_error'}}
+
+aborting: deepseek-flash stopped on billing. Rows written empty are retried on resume (load_checkpoint skips only non-empty rows), so a plain resubmit is safe once the cause is fixed.

@@ -1,0 +1,36 @@
+Gemini 3.5 Flash-Lite (Google AI Studio): model=google/gemini-3.5-flash-lite api_model=gemini-3.5-flash-lite subjects=13 prompt=v2 shard=3/5 thinking=include_thoughts=None thinking_budget=128 max_output_tokens=8192 seed=42
+  [Business_ethics] 20/100
+Business_ethics: 0.75  (n=20, no_marker=0, empty=0)
+  [Econometrics] 20/114
+Econometrics: 0.913  (n=23, no_marker=0, empty=0)
+  [Elementary_math] 20/378
+  [Elementary_math] 40/378
+  [Elementary_math] 60/378
+Elementary_math: 0.9737  (n=76, no_marker=0, empty=0)
+  [Formal_logic] 20/126
+Formal_logic: 0.9615  (n=26, no_marker=0, empty=0)
+  [Jurisprudence] 20/108
+Jurisprudence: 0.8636  (n=22, no_marker=0, empty=0)
+  [Logical_fallacies] 20/163
+Logical_fallacies: 0.8485  (n=33, no_marker=0, empty=0)
+  [Management] 20/103
+Management: 0.9524  (n=21, no_marker=0, empty=0)
+  [Marketing] 20/234
+  [Marketing] 40/234
+Marketing: 0.9362  (n=47, no_marker=0, empty=0)
+  resume: 77 done, 0 empty row(s) will be retried
+  [Miscellaneous] 80/783
+  [Miscellaneous] 100/783
+  [Miscellaneous] 120/783
+  [Miscellaneous] 140/783
+Miscellaneous: 0.9809  (n=157, no_marker=0, empty=0)
+  resume: 70 done, 0 empty row(s) will be retried
+Moral_disputes: 0.8857  (n=70, no_marker=0, empty=0)
+  resume: 179 done, 0 empty row(s) will be retried
+Moral_scenarios: 0.7933  (n=179, no_marker=0, empty=0)
+  resume: 63 done, 0 empty row(s) will be retried
+Philosophy: 0.873  (n=63, no_marker=0, empty=0)
+  resume: 57 done, 0 empty row(s) will be retried
+Professional_accounting: 0.9298  (n=57, no_marker=0, empty=0)
+usage this shard: {'thinking_tokens': 70692, 'prompt_tokens': 42946, 'output_tokens': 60482, 'calls': 348, 'max_tokens_finish': 0}
+done -> /gpfs/projects/p32983/Tasks_benchmarks/mmlu/MMLU_Gemini_Flash3.5lite_Google/results

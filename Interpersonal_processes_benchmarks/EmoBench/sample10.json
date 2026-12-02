@@ -1,0 +1,100 @@
+{
+ "benchmark": "EmoBench",
+ "seed": 20261106,
+ "fraction": 0.1,
+ "rule": "per stratum: ceil(fraction * N) items, random.Random('<seed>/<benchmark>/<stratum>').sample, ids sorted",
+ "created": "2026-11-30",
+ "total_N": 400,
+ "total_n": 41,
+ "strata": {
+  "EA/Personal-Others": {
+   "N": 50,
+   "n": 5,
+   "ids": [
+    "11",
+    "25",
+    "32",
+    "44",
+    "6"
+   ]
+  },
+  "EA/Personal-Self": {
+   "N": 50,
+   "n": 5,
+   "ids": [
+    "102",
+    "117",
+    "119",
+    "134",
+    "140"
+   ]
+  },
+  "EA/Social-Others": {
+   "N": 50,
+   "n": 5,
+   "ids": [
+    "77",
+    "78",
+    "79",
+    "96",
+    "98"
+   ]
+  },
+  "EA/Social-Self": {
+   "N": 50,
+   "n": 5,
+   "ids": [
+    "164",
+    "167",
+    "182",
+    "193",
+    "194"
+   ]
+  },
+  "EU/complex_emotions": {
+   "N": 49,
+   "n": 5,
+   "ids": [
+    "27",
+    "31",
+    "38",
+    "43",
+    "49"
+   ]
+  },
+  "EU/emotional_cues": {
+   "N": 28,
+   "n": 3,
+   "ids": [
+    "111",
+    "116",
+    "122"
+   ]
+  },
+  "EU/personal_beliefs_and_experiences": {
+   "N": 56,
+   "n": 6,
+   "ids": [
+    "105",
+    "56",
+    "62",
+    "63",
+    "67",
+    "83"
+   ]
+  },
+  "EU/perspective_taking": {
+   "N": 67,
+   "n": 7,
+   "ids": [
+    "159",
+    "161",
+    "162",
+    "166",
+    "175",
+    "193",
+    "200"
+   ]
+  }
+ }
+}

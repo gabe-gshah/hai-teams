@@ -1,0 +1,12 @@
+task,rows,empty,correct,acc,acc_answered,parse_fail,scorer_errors,val_crash,top_parse_error,acc_w_type,acc_w_expl
+task_1_plan_generation,1985,0,672,0.3385,0.3385,5,0,1,ValueError,,
+task_2_plan_optimality,1485,0,396,0.2667,0.2667,7,0,5,IndexError,,
+task_3_plan_verification,1485,0,1087,0.732,0.732,1,0,0,,0.5838,0.4667
+task_3_plan_verification_with_llm_plans,99,0,23,0.2323,0.2323,49,0,0,AttributeError,0.1717,0.0909
+task_4_plan_reuse,1485,0,990,0.6667,0.6667,0,0,12,,,
+task_5_plan_generalization,1112,0,512,0.4604,0.4604,0,0,0,,,
+task_6_replanning,1485,0,736,0.4956,0.4956,0,0,8,,,
+task_7_plan_execution,1485,0,349,0.235,0.235,0,0,0,,,
+task_8_1_goal_shuffling,1485,0,1053,0.7091,0.7091,7,0,1,ValueError,,
+task_8_2_full_to_partial,1485,0,866,0.5832,0.5832,2,0,1,ValueError,,
+task_8_3_partial_to_full,1485,0,970,0.6532,0.6532,2,0,0,ValueError,,
