@@ -46,10 +46,10 @@ hai-teams/
 ├── Results/                             the two result workbooks, their database and a report PDF — the user made this folder, 2026-11-06
 │   ├── Tempo_results.xlsx               every model ever run — the wide record, where results land first
 │   ├── Final_result.xlsx                the selected models (five since 2026-10-05) — what gets reported
+│   ├── Criteria_results.xlsx            accuracy beside the six criteria, per benchmark × selected model — built, never hand-edited (`.claude/references/criteria-runs.md`); moved here from the root 2026-12-01
 │   ├── results.db                       every score and the six criteria for querying — built, never hand-edited (`.claude/references/results-db.md`)
 │   ├── RESULTS_SUMMARY.md               the summary handed to people outside the project: the ten results, each benchmark's cautions, the means and oracles — names the workbook and nothing else local; its number tables are filled by `summary_tables.py`
 │   └── ROUTER_RESEARCH.pdf              Router_research/ROUTER_RESEARCH.md rendered by its `build_pdf.py`; rebuild after editing the .md
-├── Criteria_results.xlsx                accuracy beside the six criteria, per benchmark × selected model — built, never hand-edited (`.claude/references/criteria-runs.md`)
 └── quest_pull.log                       gitignored
 ```
 
@@ -73,7 +73,7 @@ both and is rerun after any recorder; which row it is on each sheet, and the thr
 **What each one is for — the user's statement, 2026-11-06.** `Tempo_results.xlsx` is the preparation
 for the result. `Final_result.xlsx` records only the selected models: each item's result and the
 overall accuracy. Other criteria join when the retest happens, not before. Where they go then is not
-established: `Criteria_results.xlsx` holds the six criteria today (`references/criteria-runs.md`).
+established: `Results/Criteria_results.xlsx` holds the six criteria today (`references/criteria-runs.md`).
 **Once the user confirms a finished run, it goes into the workbooks directly** —
 `references/sync-and-consistency.md` § Layer 4.
 
@@ -279,7 +279,7 @@ follows, and none holds a benchmark-specific path — so they are adapted to a t
   currently unrecorded — re-establish it before relying on any claim about which upstream a folder
   came from.
 - **Remotes:** `origin` and `backup` are ours; `backup` gets everything, `origin` gets main without
-  `.claude/` and `.githooks/` (since 2026-12-01, `push_origin.py`). `upstream` (cpzambo/hai-teams) is
+  the agent files (since 2026-12-01, `push_origin.py`; the list: `sync-and-consistency.md` § Layer 3). `upstream` (cpzambo/hai-teams) is
   the collaborator's and is never pushed to.
 
 ## Open work
