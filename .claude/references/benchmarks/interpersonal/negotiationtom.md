@@ -100,7 +100,7 @@ label list; all are scored wrong.
 
 **Gemma's belief is a thinking-off number.** Paired on 463 uids against an archived reasoning-on
 pilot, belief was 0.6177 on and 0.4903 off (McNemar p=1.2e-08). Off is Gemma's settled config on
-every sheet, so the user reported it as is on 2026-10-05; the caveat is on the `Provenance` sheet
+every sheet, so the user reported it as is on 2026-10-05; the caveat is in the notes under its sheet
 and in `ISSUES.md`. Qwen is off too and has not been measured for the same effect.
 
 Per-metric cells and their sources live in the two workbooks' `NegotiationToM` sheets.

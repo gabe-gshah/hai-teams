@@ -1,6 +1,7 @@
 # DocVQA — benchmark card
 
-<!-- size-budget: 10500 -->
+<!-- size-budget: 11000 -->
+<!-- 10500 -> 11000 on 2026-12-01: the result-row correction (accuracy, not ANLS) and the notes under the sheet. -->
 <!-- One job — the operational card: paths, layout, counts, results, traps. Method went to
      docvqa-method.md and the matcher to docvqa-scoring.md. Over the 5 KB nudge because six runners
      in two generations share one folder, and the paragraph saying which is which is what stops a
@@ -125,9 +126,10 @@ not after.
 
 ## Results — all four image-capable models, verified 2026-09-10
 
-5,349 validation questions each. **ANLS is the reported metric**; accuracy is the binary column,
-lenient since `docvqa_lenient_v2` on 2026-09-11, and is shown because a gap between the two says
-the model was right but phrased it differently.
+5,349 validation questions each. **ANLS is the challenge's own metric; the workbook's result row is
+`Overall accuracy`**, the binary column (the user, 2026-11-13; [results-db.md](../../results-db.md)),
+lenient since `docvqa_lenient_v2` on 2026-09-11. A gap between the two says the model was right but
+phrased it differently.
 
 | Slot | Model | ANLS | Accuracy | Empty | Among the six |
 |---|---|---|---|---|---|
@@ -151,12 +153,12 @@ than rounded away because a future run that hits the same thing should recognise
 page. Different input, different era.
 
 Per-model cells live in the workbooks — `Final_result.xlsx` for the selected models that can run
-it, `Tempo_results.xlsx` for those plus the superseded pair — each with its sources on the `Provenance`
-sheet.
+it, `Tempo_results.xlsx` for those plus the superseded pair — each with its sources and settings under
+the sheet.
 
 ## Scoring
 
-**ANLS is the reported metric and it is graded** — a near-miss scores its similarity rather than
+**ANLS is the challenge's metric and it is graded** — a near-miss scores its similarity rather than
 zero, taking the **maximum over each question's answer list** with the official **0.5 threshold**.
 The binary `score` column is a project addition and is at `docvqa_lenient_v2`.
 

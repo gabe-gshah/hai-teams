@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""The result row of every benchmark sheet: which row it is, the three computed here, its highlight.
+"""Everything on a benchmark sheet except its scores: the result row and its highlight, and the
+notes under the table — how each column was run and what the benchmark is.
 
     python3 Results/result_rows.py            # write Tempo_results.xlsx and Final_result.xlsx
     python3 Results/result_rows.py --dry-run  # compute and diff, write nothing
@@ -11,11 +12,19 @@ ours (`DERIVED`): computed here from the sheet's own rows, written into the shee
 states its formula, and recomputed on every run. `Final_result.xlsx` also gets a `Summary` sheet,
 the result rows copied one line a benchmark.
 
-**Run it after any recorder** — `record_*.py` recreate their sheet without the highlight, and a
-derived row goes stale when the rows above it change. `build_results_db.py` reads the highlighted
-row as `benchmarks.result_row` and stops unless each sheet has exactly one and `Summary` agrees with
-the sheets. Before anything is written, every cell that is not a result row's is compared with the
-file it came from; a difference stops the run.
+The user's instruction, 2026-12-01: one sheet per benchmark, and under its scores what the benchmark
+is and how each model was run. Below the score table, after one blank row, this script writes three
+blocks from `Results/sheet_notes.py`, the one place their text lives: `How each column was run` (one
+row per setting, a cell per model column), `About this benchmark`, and `Notes`. What the workbook as
+a whole is goes under the Summary (Final_result) and on a first `About` sheet (Tempo_results). They
+replace the `Provenance` sheet, which this script deletes. The blocks are rewritten on every run.
+
+**Run it after any recorder** — `record_*.py` recreate their sheet without the highlight or the
+notes, and a derived row goes stale when the rows above it change. `build_results_db.py` reads the
+highlighted row as `benchmarks.result_row` and the blocks as its `settings` and `notes` tables, and
+stops unless each sheet has exactly one result row, every selected column states every setting, and
+`Summary` agrees with the sheets. Before anything is written, every cell of every score table that is
+not a result row's is compared with the file it came from; a difference stops the run.
 """
 import argparse
 import copy
@@ -26,16 +35,17 @@ import tempfile
 
 from openpyxl import load_workbook
 from openpyxl.styles import Alignment, Font, PatternFill
+from openpyxl.utils import get_column_letter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), ".claude", "scripts"))
-import build_results_db as rdb  # noqa: E402  — BENCHMARKS (name, group, sheet), RESULT_FILL, SUMMARY
+import build_results_db as rdb  # noqa: E402  — BENCHMARKS (name, group, sheet), RESULT_FILL, SUMMARY, *_HEAD
+sys.path.insert(0, HERE)
+import sheet_notes as sn  # noqa: E402  — the text of every block under a sheet
 
 TEMPO = os.path.join(HERE, "Tempo_results.xlsx")
 FINAL = os.path.join(HERE, "Final_result.xlsx")
-DATE = "2026-11-13"
 NUM = "0.0000"
-MARK = "result row — "            # column B of the Provenance rows this script owns
 BESIDE = {"All_EM", "Overall (micro)", "ANLS"}   # metrics beside a result row; never bold like one
 
 
@@ -69,7 +79,7 @@ READ_WITH = {
     "NegotiationToM": "OURS, upstream has no composite: mean of desire EM, belief EM, intent micro F1 and "
                       "macro F1. All_EM is a separate metric and is not in it",
     "Awareness": "mean of the five dimensions",
-    "PlanBench (pilot)": "PILOT, not the full run: every 10th instance. Correct ÷ rows over all tasks",
+    "PlanBench": "OURS, upstream reports each task on its own: correct ÷ rows over the 11 task rows, pooled",
     "Multi-party Goal Tracking": "OURS, upstream has no composite: mean of the two tasks, dst and goal",
     "MultiChallenge": "macro mean of the 4 axes; every cell is an LLM judge's grade (Haiku 5.5)",
     "Wonderbread": "OURS, upstream has no composite: mean of the 8 rows, QA (1-3, 1 best) first put on 0-1. "
@@ -82,6 +92,13 @@ CONF = dict(font=Font(size=9), fill=PatternFill("solid", fgColor="FFF4E0"),
             alignment=Alignment(horizontal="center", vertical="center", wrap_text=True))
 WRAP = Alignment(wrap_text=True, vertical="top")
 RESULT = PatternFill("solid", fgColor=rdb.RESULT_FILL)
+BLOCK = dict(font=Font(bold=True, color="1F3864"), fill=PatternFill("solid", fgColor="DDE5F0"),
+             alignment=Alignment(vertical="center"))
+FIELD = Font(bold=True, size=9)
+SMALL = Font(size=9)
+LABEL_WIDTH = 34                  # column A, once notes are under the table
+MODEL_WIDTH = 24                  # a model column, wide enough for a setting
+LINE = 12.5                       # points one line of 9-pt text needs
 
 
 def style(cell, spec):
@@ -97,18 +114,18 @@ def sheets(wb):
 
 
 def label_rows(ws):
+    """{label: row} of the score table — never the notes under it."""
     out = {}
-    for r in range(3, ws.max_row + 1):
+    for r in rdb.cw.table_rows(ws):
         label = ws.cell(r, 1).value
-        if label:
-            assert label not in out, f"{ws.title}: row label {label!r} twice"
-            out[label] = r
+        assert label not in out, f"{ws.title}: row label {label!r} twice"
+        out[label] = r
     return out
 
 
 def columns(ws):
     """{header: column index} of the model columns — row 1, from column B."""
-    return {ws.cell(1, c).value: c for c in range(2, ws.max_column + 1) if ws.cell(1, c).value}
+    return rdb.model_columns(ws)
 
 
 def result_label(ws):
@@ -122,11 +139,13 @@ def result_label(ws):
     return found[0]
 
 
-def apply(wb):
-    """Write the derived rows, then highlight each sheet's result row and nothing else. Returns notes."""
+def apply(wb, tempo):
+    """Write the derived rows, highlight each sheet's result row and nothing else, then the notes
+    under the table. Returns what was done."""
     notes = []
     for name in sheets(wb):
         ws = wb[name]
+        strip_notes(ws)
         cols = columns(ws)
         if name in DERIVED:
             d = DERIVED[name]
@@ -151,8 +170,104 @@ def apply(wb):
                     cell.fill = PatternFill(fill_type=None)
                 if label in BESIDE:
                     cell.font = Font(bold=False)
-        notes.append(f"{name}: result row {result!r}")
+        written = write_notes(ws, name, tempo)
+        notes.append(f"{name}: result row {result!r}; notes under it: {written}")
     return notes
+
+
+def lines(text, width):
+    """Rough count of the lines `text` wraps to in a column `width` characters wide, at 9 pt."""
+    per = max(8, int(width * 1.0))   # generous: a row a little tall beats clipped text
+    return sum(max(1, -(-len(part) // per)) for part in str(text or "").split("\n"))
+
+
+def strip_notes(ws):
+    """Remove everything under the score table — this script's own blocks, rewritten after."""
+    table = rdb.cw.table_rows(ws)
+    end = table[-1] if table else 2
+    for rng in list(ws.merged_cells.ranges):
+        if rng.max_row > end:
+            assert rng.min_row > end, f"{ws.title}: merged cells {rng} reach into the score table"
+            ws.unmerge_cells(str(rng))
+    if ws.max_row > end:
+        ws.delete_rows(end + 1, ws.max_row - end)
+    for r in list(ws.row_dimensions):
+        if r > end:
+            del ws.row_dimensions[r]
+
+
+def block_head(ws, r, title, last):
+    for c in range(1, last + 1):
+        style(ws.cell(r, c, title if c == 1 else None), BLOCK)
+    ws.row_dimensions[r].height = 18
+
+
+def text_rows(ws, r, rows, last):
+    """One row per (label, text): label in A, text in B spanning every column to `last`. Returns the
+    next free row."""
+    width = sum(ws.column_dimensions[get_column_letter(c)].width or 13 for c in range(2, last + 1))
+    for label, body in rows:
+        a = ws.cell(r, 1, label)
+        a.font, a.alignment = copy.copy(FIELD), copy.copy(WRAP)
+        b = ws.cell(r, 2, body)
+        b.font, b.alignment = copy.copy(SMALL), copy.copy(WRAP)
+        if last > 2:
+            ws.merge_cells(start_row=r, start_column=2, end_row=r, end_column=last)
+        ws.row_dimensions[r].height = LINE * max(lines(body, width), lines(label, LABEL_WIDTH))
+        r += 1
+    return r
+
+
+def write_notes(ws, name, tempo):
+    """The three blocks under the score table. Tempo_results' extra columns get no settings — their
+    story is in Notes — and its Tempo-only notes are added there."""
+    note = sn.SHEETS[name]
+    cols = columns(ws)
+    last = max(cols.values())
+    ws.column_dimensions["A"].width = max(ws.column_dimensions["A"].width or 13, LABEL_WIDTH)
+    for c in cols.values():
+        ws.column_dimensions[get_column_letter(c)].width = MODEL_WIDTH
+    missing = [col for col in cols if col in sn.SELECTED and col not in note["settings"]]
+    assert not missing, f"{name}: Results/sheet_notes.py has no settings for {missing}"
+    r = rdb.cw.table_rows(ws)[-1] + 2
+    block_head(ws, r, rdb.SETTINGS_HEAD, last)
+    r += 1
+    for key, field in sn.FIELDS:
+        ws.cell(r, 1, field).font = copy.copy(FIELD)
+        height = 1
+        for col, c in cols.items():
+            value = note["settings"].get(col, {}).get(key)
+            cell = ws.cell(r, c, value)
+            cell.font, cell.alignment = copy.copy(SMALL), copy.copy(WRAP)
+            height = max(height, lines(value, MODEL_WIDTH))
+        ws.row_dimensions[r].height = LINE * height
+        r += 1
+    r += 1
+    block_head(ws, r, rdb.ABOUT_HEAD, last)
+    r = text_rows(ws, r + 1, note["about"], last)
+    extra = note.get("notes", []) + (note.get("tempo_notes", []) if tempo else [])
+    if extra:
+        block_head(ws, r + 1, rdb.NOTES_HEAD, last)
+        text_rows(ws, r + 2, extra, last)
+    return f"{len(sn.FIELDS)} settings, {len(note['about'])} about, {len(extra)} notes"
+
+
+def write_workbook_block(ws, r, rows, last):
+    block_head(ws, r, rdb.WORKBOOK_HEAD, last)
+    return text_rows(ws, r + 1, rows, last)
+
+
+def write_about(wb):
+    """Tempo_results' first sheet: what the workbook is. It has no Summary — its columns differ by sheet."""
+    if rdb.ABOUT in wb.sheetnames:
+        del wb[rdb.ABOUT]
+    ws = wb.create_sheet(rdb.ABOUT, 0)
+    ws.column_dimensions["A"].width = LABEL_WIDTH
+    ws.column_dimensions["B"].width = 120
+    write_workbook_block(ws, 1, sn.WORKBOOK["Tempo_results"], 2)
+    wb.active = 0
+    for other in wb.worksheets:
+        other.sheet_view.tabSelected = other.title == rdb.ABOUT
 
 
 def write_summary(wb):
@@ -194,59 +309,11 @@ def write_summary(wb):
     ws.column_dimensions[ws.cell(1, len(head)).column_letter].width = 78
     ws.row_dimensions[2].height = 40
     ws.freeze_panes = "D3"
+    write_workbook_block(ws, 3 + len(names) + 1, sn.WORKBOOK["Final_result"], len(head))
     wb.active = 0
     for other in wb.worksheets:                       # two selected tabs open as a group in Excel
         other.sheet_view.tabSelected = other.title == rdb.SUMMARY
 
-
-def provenance_rows(final):
-    rows = [
-        ("READ FIRST", MARK + "the highlighted row of every sheet", "one a sheet — Results/result_rows.py",
-         f"The user's instruction, {DATE}: every benchmark sheet has exactly one highlighted row, and it is "
-         "that benchmark's result — the one number to take when a benchmark is compared or averaged with the "
-         "others. Seven sheets were recorded with it: their 'Overall Score…' row, and on DocVQA 'Overall "
-         "accuracy'. Three have no composite upstream, so the row is OURS, computed by result_rows.py from the "
-         "rows above it and labelled with its formula (next three rows). Rows that sit beside a result row and "
-         "are not it: All_EM, Overall (micro), ANLS. results.db: benchmarks.result_row, view final_results."),
-        ("READ FIRST", MARK + "NegotiationToM", "mean of Desire_EM, Belief_EM, Intent_Micro_F1, Intent_Macro_F1",
-         "Ours; upstream reports the metrics separately. All_EM is a fifth metric — a dialogue counts only if "
-         "every one of its rows is right — and is neither in the mean nor the benchmark's total (the user, "
-         "2026-11-06 and 2026-11-13). Micro and macro F1 are two readings of the same intention answers, so "
-         "intention weighs twice. The planner's formula, the one behind the cross-benchmark means shown to the "
-         "user on 2026-11-13; not separately confirmed."),
-        ("READ FIRST", MARK + "Wonderbread", "mean of the eight rows, each QA row first converted (3 - x) / 2",
-         "QA is judged 1-3 where 1 IS BEST, so 1 -> 1.0, 2 -> 0.5, 3 -> 0; the SOP rows are 0-1 already. The "
-         "result row is therefore higher-is-better like every other, while the four QA rows above it stay as "
-         "judged. Ours; upstream defines no composite. The user had this formula recorded on 2026-11-13."),
-        ("READ FIRST", MARK + "Multi-party Goal Tracking", "mean of 'dst (mean of 6 styles)' and 'goal (mean of 6 styles)'",
-         "Each task is the plain mean of its six prompt styles; the result is the mean of the two tasks. Ours; "
-         "upstream defines no composite. The planner's formula, not separately confirmed."),
-    ]
-    if final:
-        rows.append(("READ FIRST", MARK + "the Summary sheet", "the highlighted rows, copied by result_rows.py",
-                     "One line a benchmark. Never edit it: change the benchmark's sheet and rerun "
-                     "result_rows.py; build_results_db.py stops when a Summary cell differs from its sheet. "
-                     "N/A = the model cannot take that benchmark's input (Deepseek is text-only). PlanBench's "
-                     "line is its pilot until the full run is recorded."))
-    return rows
-
-
-def write_provenance(wb, final):
-    ws = wb["Provenance"]
-    for r in range(ws.max_row, 3, -1):
-        if ws.cell(r, 1).value == "READ FIRST" and str(ws.cell(r, 2).value or "").startswith(MARK):
-            ws.delete_rows(r)
-    head = [r for r in range(4, ws.max_row + 1) if ws.cell(r, 1).value == "READ FIRST"]
-    assert head and head == list(range(4, 4 + len(head))), f"READ FIRST rows are not the first rows: {head}"
-    rows = provenance_rows(final)
-    ws.insert_rows(head[-1] + 1, len(rows))
-    for r, row in enumerate(rows, head[-1] + 1):
-        for c, v in enumerate(row, 1):
-            ws.cell(r, c, v).alignment = copy.copy(WRAP)
-    title = ws.cell(1, 1).value
-    tag = f"; a result row highlighted on every sheet {DATE}"
-    if tag not in title:
-        ws.cell(1, 1).value = title.rstrip(".") + tag + "."
 
 
 def _key(cell):
@@ -255,11 +322,12 @@ def _key(cell):
 
 
 def diff(before_path, after_wb):
-    """Every cell that is not a result row's must be as it was — value and style, matched by row label
-    and column header, since a derived row shifts the rows under it. Returns notes."""
+    """Every score-table cell that is not a result row's must be as it was — value and style, matched
+    by row label and column header, since a derived row shifts the rows under it. The notes under the
+    table, Summary, About and the old Provenance sheet are this script's and are not compared.
+    Returns notes."""
     before = load_workbook(before_path)
-    assert [s for s in after_wb.sheetnames if s != rdb.SUMMARY] == [s for s in before.sheetnames if s != rdb.SUMMARY], \
-        f"sheet order changed: {before.sheetnames} -> {after_wb.sheetnames}"
+    assert sheets(after_wb) == sheets(before), f"sheet order changed: {before.sheetnames} -> {after_wb.sheetnames}"
     notes = []
     for name in sheets(before):
         a, b = before[name], after_wb[name]
@@ -270,12 +338,13 @@ def diff(before_path, after_wb):
         assert [k for k in rows_b if k in rows_a] == list(rows_a), f"{name}: row order changed"
         assert columns(a) == columns(b), f"{name}: columns changed"
         checked = 0
+        width = max(columns(a).values())
         for r in (1, 2):
-            for c in range(1, a.max_column + 1):
+            for c in range(1, width + 1):
                 if _key(a.cell(r, c)) != _key(b.cell(r, c)):
                     raise SystemExit(f"{before_path} › {name} › R{r}C{c} changed")
         for label, r in rows_a.items():
-            for c in range(1, a.max_column + 1):
+            for c in range(1, width + 1):
                 x, y = a.cell(r, c), b.cell(rows_b[label], c)
                 if label in ours:
                     if x.value != y.value and not (name in DERIVED and label == DERIVED[name]["label"]):
@@ -285,14 +354,6 @@ def diff(before_path, after_wb):
                 checked += 1
         new = [k for k in rows_b if k not in rows_a]
         notes.append(f"{name}: {checked} cells checked, values unchanged" + (f"; new row {new}" if new else ""))
-    a, b = before["Provenance"], after_wb["Provenance"]
-
-    def kept(ws):
-        return [[_key(ws.cell(r, c)) for c in range(1, a.max_column + 1)] for r in range(2, ws.max_row + 1)
-                if not str(ws.cell(r, 2).value or "").startswith(MARK)]
-    if kept(a) != kept(b):
-        raise SystemExit(f"{before_path} › Provenance: a row that is not this script's changed or moved")
-    notes.append(f"Provenance: {len(kept(a))} rows that are not this script's, unchanged and in order")
     return notes
 
 
@@ -315,10 +376,14 @@ def main():
     built = {}
     for path in (TEMPO, FINAL):
         wb = load_workbook(path)
-        notes = apply(wb)
-        write_provenance(wb, final=path == FINAL)
+        notes = apply(wb, tempo=path == TEMPO)
+        if "Provenance" in wb.sheetnames:             # its rows now live in Results/sheet_notes.py
+            del wb["Provenance"]
+            notes.append("Provenance sheet removed: its rows are the notes under each sheet")
         if path == FINAL:
             write_summary(wb)
+        else:
+            write_about(wb)
         for note in notes + diff(path, wb):
             print(f"{os.path.basename(path)} › {note}")
         built[path] = wb

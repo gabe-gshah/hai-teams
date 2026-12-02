@@ -1,6 +1,7 @@
 # MMLU — benchmark card
 
-<!-- size-budget: 12500 -->
+<!-- size-budget: 13500 -->
+<!-- 12500 -> 13500 on 2026-12-01: the scorer correction (5-case matchers, not ==) with its evidence. -->
 <!-- One job — the card for one benchmark — and it runs long for reasons bbh's does: nine slots,
      two coexisting layouts, two prompts that are not interchangeable, two scorers still in play,
      and a broken run kept as a record beside the folder that finished it. Raised 2026-09-07 when
@@ -61,11 +62,11 @@ per-subject files — **never from `<vendor>_overall_results.csv`**, which is st
 | Slot | Folder | Macro | empty | Scorer | Among the six |
 |---|---|---|---|---|---|
 | OpenAI | `MMLU_GPT_5.6_Luna` | **0.9176** | 0 | `mmlu_lenient_v1` | yes |
-| Deepseek | `MMLU_Deepseek` | **0.9174** | 0 | per-runner `==` | yes |
+| Deepseek | `MMLU_Deepseek` | **0.9174** | 0 | `deepseek_rescore.py`, 5-case | yes |
 | Gemini | `MMLU_Gemini_Flash3.5lite_Google` | **0.9135** | 0 | `mmlu_lenient_v1` | yes |
-| Gemma | `MMLU_Gemma` | **0.9071** | 3 | per-runner `==` | yes |
+| Gemma | `MMLU_Gemma` | **0.9071** | 3 | runner's own 5-case | yes |
 | XAI | `MMLU_XAI` | **0.9018** | 0 | per-runner `==` | yes |
-| Qwen | `MMLU_Qwen` | **0.8802** | 20 | per-runner `==` | yes |
+| Qwen | `MMLU_Qwen` | **0.8802** | 20 | runner's own 5-case | yes |
 | — | `MMLU_Gemini_Flash2.5` | 0.8811 | 0 | per-runner `==` | no — superseded |
 | — | `MMLU_GPT_4o_mini` | 0.8011 | 0 | per-runner `==` | no — superseded |
 | — | `MMLU_Llama` | — | — | — | no — never produced rows |
@@ -80,13 +81,17 @@ coincidence at four decimals and not a sign the rerun did nothing**: `Formal_log
 0.9365 → 0.9762, `Jurisprudence` 0.9352 → 0.9074, `Marketing` 0.9701 → 0.9573.
 
 **Two scorers are still in play here, and that is the open item.** Only the two newest slots import
-`mmlu_eval_core`; the other seven carry the score their own runner wrote with `==`. Until a uniform
+`mmlu_eval_core`; the other seven carry the score their own runner wrote. **Corrected 2026-12-01**
+(recomputed over every stored row): Qwen's and Gemma's runners score with a 5-case matcher of their
+own (text, letter, index, letter + text, separators), and Deepseek's job overwrites its runner's `==`
+with `deepseek_rescore.py`'s 5-case matcher — plain `==` would disagree with the stored scores on
+3,424 / 3,603 / 69 rows. The three superseded or dropped slots are not re-checked. Until a uniform
 rescore is run, a small gap between two columns may be the scorer rather than the model — the exact
 condition the one-scorer rule exists to remove, and bbh moved by 0.19–0.64 when it was fixed there.
 The rescore is offline work: the responses are all on disk.
 
 Per-subject cells live in the workbooks, `Tempo_results.xlsx` for all nine columns and `Final_result.xlsx`
-for the selected models, each with its sources on the `Provenance` sheet.
+for the selected models, each with its sources and settings under the sheet.
 
 ## Two prompts, and they are not interchangeable
 
@@ -101,7 +106,7 @@ reported v1 number's like for like.
 ## Scoring — one matcher, imported, for every model
 
 `mmlu_eval_core.py::score_response`, `mmlu_lenient_v1`. **MMLU had exactly bbh's split**: the
-`*_eval.py` runners compared text with `==` while a separate `*_rescore.py`, written for only three
+`*_eval.py` runners compared text with `==` (not Qwen's and Gemma's — above) while a separate `*_rescore.py`, written for only three
 of seven providers, accepted a letter, an index or letter-plus-text. Seven branches now, all naming
 the same choice a different way; the two loosest fire only when the model emitted `Final Answer:`.
 Built on the lessons bbh paid for across five scorer versions — [bbh-scoring.md](bbh-scoring.md).

@@ -75,9 +75,10 @@ per-task output, not a roll-up written by a previous run: bbh's slot-level `*_bb
 overwritten by a repair that re-ran five of twenty tasks, and reading it put Gemma into
 `Tempo_results.xlsx` 0.089 low. The benchmark's page names its own authoritative file.
 
-**Update the `Provenance` row in the same edit.** A number whose source row still describes the
-previous run is worse than a blank, because nobody doubts it. Say the source file, the scorer tag,
-the coverage, and what is left unusable.
+**Update the sheet's notes in the same edit** — `Results/sheet_notes.py`, which
+`Results/result_rows.py` writes under the sheet. A number whose notes still describe the previous run
+is worse than a blank, because nobody doubts it. State how each column ran (its row of settings), the
+source file, the scorer tag, the coverage, and what is left unusable.
 
 **Then check the claims that outlive the run.** `PLAN.md` and `INDEX.md` carry per-benchmark
 coverage sentences, and a finished model falsifies whichever one said it had not run.

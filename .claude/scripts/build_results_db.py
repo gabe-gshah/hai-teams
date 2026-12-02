@@ -10,6 +10,9 @@ The database is derived and never edited by hand. Sources, never another summary
 - a benchmark's result row: the one highlighted row of its sheet (Results/result_rows.py writes the
   highlight). A sheet without exactly one, two workbooks that disagree on it, or a `Summary` cell
   that differs from its sheet stops the build.
+- how each column was run, and what the benchmark is: the block under each sheet's score table
+  (Results/result_rows.py writes it from Results/sheet_notes.py). A selected column whose settings
+  are missing, or differ between the two workbooks, stops the build.
 - criteria: the same files and the same reading code as build_criteria_workbook.py, so the database
   and Criteria_results.xlsx cannot compute a criterion differently.
 
@@ -37,7 +40,7 @@ OUT = os.path.join(ROOT, "Results", "results.db")
 BENCHMARKS = [
     ("BBH", "tasks", "Big Bench Hard"), ("MMLU", "tasks", "MMLU"), ("DocVQA", "tasks", "DocVQA"),
     ("EmoBench", "interpersonal", "Emo"), ("NegotiationToM", "interpersonal", "NegotiationToM"),
-    ("AwareBench", "transition", "Awareness"), ("PlanBench", "transition", "PlanBench (pilot)"),
+    ("AwareBench", "transition", "Awareness"), ("PlanBench", "transition", "PlanBench"),
     ("Multi-party Goal Tracking", "transition", "Multi-party Goal Tracking"),
     ("Wonderbread", "action", "Wonderbread"), ("MultiChallenge", "action", "MultiChallenge"),
 ]
@@ -50,6 +53,14 @@ GROUP_ROWS = {"eu_overall", "ea_overall", "mission", "dst (mean of 6 styles)", "
 OVERALL_ROWS = {"ANLS", "Overall accuracy"}
 RESULT_FILL = "FFE699"   # the fill of a sheet's result row — written by Results/result_rows.py, read here
 SUMMARY = "Summary"      # Final_result's first sheet: the result rows copied, one line a benchmark
+ABOUT = "About"          # Tempo_results' first sheet: what the workbook is
+# the headers of the blocks under a sheet's score table, and of the workbook's own block — written by
+# Results/result_rows.py, read here. Each block runs from its header row to the next blank row.
+SETTINGS_HEAD = "How each column was run"
+ABOUT_HEAD = "About this benchmark"
+NOTES_HEAD = "Notes"
+WORKBOOK_HEAD = "About this workbook"
+BLOCKS = {SETTINGS_HEAD: "settings", ABOUT_HEAD: "about", NOTES_HEAD: "notes", WORKBOOK_HEAD: "workbook"}
 # separate metrics, never averaged across benchmarks: All_EM is not NegotiationToM's total, and
 # MultiChallenge's micro is the same items counted another way — beside its macro, not part of it
 STANDALONE_ROWS = {"All_EM", "Overall (micro)"}
@@ -82,8 +93,15 @@ CREATE TABLE criteria_inputs (
     benchmark TEXT NOT NULL, model_column TEXT NOT NULL, source TEXT NOT NULL,
     rows_total INTEGER, rows_scored INTEGER, scorer TEXT, price_source TEXT,
     PRIMARY KEY (benchmark, model_column));
-CREATE TABLE provenance (
-    workbook TEXT NOT NULL, sheet TEXT NOT NULL, column_label TEXT, source TEXT, note TEXT);
+CREATE TABLE settings (           -- how each column was run: the block under the sheet's scores
+    benchmark TEXT NOT NULL, model_column TEXT NOT NULL, field TEXT NOT NULL, value TEXT,
+    position INTEGER NOT NULL, PRIMARY KEY (benchmark, model_column, field),
+    FOREIGN KEY (benchmark, model_column) REFERENCES runs);
+CREATE TABLE notes (              -- the text under each sheet, and each workbook's own block
+    workbook TEXT NOT NULL, sheet TEXT NOT NULL,
+    section TEXT NOT NULL CHECK (section IN ('about', 'notes', 'workbook')),
+    label TEXT NOT NULL, text TEXT, position INTEGER NOT NULL,
+    PRIMARY KEY (workbook, sheet, section, position));
 CREATE VIEW final_scores AS
     SELECT s.benchmark, s.subbench, s.parent, s.level, s.model_column, r.model_config, s.value
     FROM scores s JOIN runs r USING (benchmark, model_column) WHERE r.selected = 1;
@@ -91,6 +109,22 @@ CREATE VIEW final_results AS
     SELECT b.benchmark, b.process_group, b.result_row, s.model_column, r.model_config, s.value
     FROM benchmarks b JOIN scores s ON s.benchmark = b.benchmark AND s.subbench = b.result_row
     JOIN runs r ON r.benchmark = s.benchmark AND r.model_column = s.model_column WHERE r.selected = 1;
+CREATE VIEW final_settings AS   -- one row per benchmark and selected model, every field a column
+    SELECT b.benchmark, s.model_column,
+        MAX(CASE WHEN s.field = 'Model id sent' THEN s.value END) AS model_id,
+        MAX(CASE WHEN s.field = 'Route' THEN s.value END) AS route,
+        MAX(CASE WHEN s.field = 'Reasoning / thinking' THEN s.value END) AS reasoning,
+        MAX(CASE WHEN s.field = 'Max output tokens' THEN s.value END) AS max_output_tokens,
+        MAX(CASE WHEN s.field = 'Temperature' THEN s.value END) AS temperature,
+        MAX(CASE WHEN s.field = 'Seed' THEN s.value END) AS seed,
+        MAX(CASE WHEN s.field = 'Retries' THEN s.value END) AS retries,
+        MAX(CASE WHEN s.field = 'Prompt' THEN s.value END) AS prompt,
+        MAX(CASE WHEN s.field = 'Scorer' THEN s.value END) AS scorer,
+        MAX(CASE WHEN s.field = 'Rows scored' THEN s.value END) AS rows_scored,
+        MAX(CASE WHEN s.field = 'Run' THEN s.value END) AS run
+    FROM settings s JOIN benchmarks b USING (benchmark)
+    JOIN runs r ON r.benchmark = s.benchmark AND r.model_column = s.model_column
+    WHERE r.selected = 1 GROUP BY b.benchmark, s.model_column;
 CREATE VIEW gaps AS
     SELECT benchmark, model_column, criterion_no, criterion, COUNT(*) AS metrics, MIN(reason) AS reason
     FROM criteria WHERE task = 'ALL' AND value IS NULL AND value_text IS NULL
@@ -117,10 +151,43 @@ def source_files():
     return sorted(paths)
 
 
+def model_columns(ws):
+    """{header: column index} of a sheet's model columns — row 1, from column B."""
+    return {ws.cell(1, c).value: c for c in range(2, ws.max_column + 1) if ws.cell(1, c).value}
+
+
 def read_sheet(path, sheet):
+    """(model columns, {column: row-2 model text}, score rows as tuples) — the score table only."""
     ws = load_workbook(path, data_only=True)[sheet]
-    rows = list(ws.iter_rows(values_only=True))
-    return list(rows[0][1:]), dict(zip(rows[0][1:], rows[1][1:])), [r for r in rows[2:] if r[0]]
+    cols = model_columns(ws)
+    rows = [tuple([ws.cell(r, 1).value] + [ws.cell(r, c).value for c in cols.values()]) for r in cw.table_rows(ws)]
+    return list(cols), {h: ws.cell(2, c).value for h, c in cols.items()}, rows
+
+
+def blocks(ws, start):
+    """{block: [(label, [cell values])]} for every block from row `start` down: a header row named in
+    BLOCKS, then its rows to the next blank one. Anything else below the table stops the build."""
+    out, block, width = {}, None, ws.max_column
+    for r in range(start, ws.max_row + 1):
+        label = ws.cell(r, 1).value
+        if label in (None, ""):
+            block = None
+            continue
+        if block is None:
+            if label not in BLOCKS:
+                raise SystemExit(f"{ws.title}: row {r} {label!r} is below the score table "
+                                 f"and is not a block header ({sorted(BLOCKS)}) — run python3 Results/result_rows.py")
+            block = BLOCKS[label]
+            out.setdefault(block, [])
+            continue
+        out[block].append((label, [ws.cell(r, c).value for c in range(2, width + 1)]))
+    return out
+
+
+def sheet_blocks(path, sheet):
+    ws = load_workbook(path, data_only=True)[sheet]
+    table = cw.table_rows(ws)
+    return blocks(ws, (table[-1] if table else 2) + 1), model_columns(ws)
 
 
 def highlighted(cell):
@@ -133,7 +200,7 @@ def result_row(sheet):
     found = {}
     for path in (cw.TEMPO, cw.FINAL):
         ws = load_workbook(path)[sheet]
-        hits = [ws.cell(r, 1).value for r in range(3, ws.max_row + 1) if highlighted(ws.cell(r, 1))]
+        hits = [ws.cell(r, 1).value for r in cw.table_rows(ws) if highlighted(ws.cell(r, 1))]
         if len(hits) != 1:
             raise SystemExit(f"{rel(path)} › {sheet}: {len(hits)} highlighted result rows, expected 1 — "
                              "run python3 Results/result_rows.py")
@@ -150,9 +217,10 @@ def check_summary(db):
     head = [c.value for c in ws[1]]
     by_sheet = {sheet: (name, label) for name, _, sheet, label in db.execute("SELECT * FROM benchmarks") if sheet}
     seen = []
-    for row in ws.iter_rows(min_row=3, values_only=True):
-        if not row[0]:
-            continue
+    for r in cw.table_rows(ws):
+        row = [ws.cell(r, c).value for c in range(1, len(head) + 1)]
+        if row[0] not in by_sheet:
+            raise SystemExit(f"{SUMMARY} › row {r}: {row[0]!r} is not a benchmark sheet — run python3 Results/result_rows.py")
         name, label = by_sheet[row[0]]
         seen.append(row[0])
         stored = dict(db.execute("SELECT model_column, value FROM final_results WHERE benchmark = ?", (name,)))
@@ -258,12 +326,56 @@ def load_criteria(db, name, sheet, aware):
             load_task_rows(db, name, slot, task, t, ratio, source)
 
 
-def load_provenance(db, label, path):
-    ws = load_workbook(path, data_only=True)["Provenance"]
-    db.execute("INSERT INTO meta VALUES (?,?)", (f"{label} title", ws.cell(1, 1).value))
-    for row in ws.iter_rows(min_row=4, values_only=True):
-        if row[0]:
-            db.execute("INSERT INTO provenance VALUES (?,?,?,?,?)", (label, row[0], row[1], row[2], row[3]))
+def text(values):
+    """The text of an about, notes or workbook row: column B, which spans the row."""
+    return values[0] if values else None
+
+
+def load_notes(db, name, sheet):
+    """The block under one sheet's score table, from both workbooks. Settings come from Tempo_results,
+    which has every column; a selected column must have every field, the same in Final_result."""
+    found = {}
+    for label, path in (("Tempo_results", cw.TEMPO), ("Final_result", cw.FINAL)):
+        got, cols = sheet_blocks(path, sheet)
+        found[label] = (got, cols)
+        for section in ("about", "notes"):
+            for i, (row_label, values) in enumerate(got.get(section, []), 1):
+                db.execute("INSERT INTO notes VALUES (?,?,?,?,?,?)", (label, sheet, section, row_label, text(values), i))
+    (tempo, tempo_cols), (final, final_cols) = found["Tempo_results"], found["Final_result"]
+    settings = {}
+    for i, (field, values) in enumerate(tempo.get("settings", []), 1):
+        for column, c in tempo_cols.items():
+            value = values[c - 2] if c - 2 < len(values) else None
+            settings[(column, field)] = value
+            if value not in (None, ""):
+                db.execute("INSERT INTO settings VALUES (?,?,?,?,?)", (name, column, field, str(value), i))
+    final_settings = {(column, field): values[c - 2] if c - 2 < len(values) else None
+                      for field, values in final.get("settings", []) for column, c in final_cols.items()}
+    fields = [f for f, _ in final.get("settings", [])]
+    if not fields or not final.get("about"):
+        raise SystemExit(f"Final_result › {sheet}: no '{SETTINGS_HEAD}' or '{ABOUT_HEAD}' block under the scores — "
+                         "run python3 Results/result_rows.py")
+    for column in final_cols:
+        for field in fields:
+            value = final_settings[(column, field)]
+            if value in (None, ""):
+                raise SystemExit(f"Final_result › {sheet} › {column}: '{field}' is blank — every selected column "
+                                 "states how it was run (Results/sheet_notes.py)")
+            if settings.get((column, field)) != value:
+                raise SystemExit(f"{sheet} › {column} › {field}: Final_result has {value!r}, Tempo_results has "
+                                 f"{settings.get((column, field))!r}")
+
+
+def load_workbook_notes(db, label, path, sheet):
+    """The workbook's own block — under Final_result's Summary, on Tempo_results' About sheet."""
+    ws = load_workbook(path, data_only=True)[sheet]
+    start = next((r for r in range(1, ws.max_row + 1) if ws.cell(r, 1).value == WORKBOOK_HEAD), None)
+    if start is None:
+        raise SystemExit(f"{label} › {sheet}: no '{WORKBOOK_HEAD}' block — run python3 Results/result_rows.py")
+    rows = blocks(ws, start).get("workbook", [])
+    for i, (row_label, values) in enumerate(rows, 1):
+        db.execute("INSERT INTO notes VALUES (?,?,?,?,?,?)", (label, sheet, "workbook", row_label, text(values), i))
+    db.execute("INSERT INTO meta VALUES (?,?)", (f"{label} title", text(rows[0][1]) if rows else None))
 
 
 def build(path):
@@ -278,6 +390,7 @@ def build(path):
     for name, _, sheet in BENCHMARKS:
         if sheet:
             load_scores(db, name, sheet)
+            load_notes(db, name, sheet)
             load_criteria(db, name, sheet, aware)
     bad = db.execute("SELECT b.benchmark, b.result_row FROM benchmarks b WHERE b.result_row IS NOT NULL AND NOT EXISTS "
                      "(SELECT 1 FROM scores s WHERE s.benchmark = b.benchmark AND s.subbench = b.result_row "
@@ -285,8 +398,8 @@ def build(path):
     if bad:
         raise SystemExit(f"highlighted row is not an overall row: {bad}")
     check_summary(db)
-    load_provenance(db, "Tempo_results", cw.TEMPO)
-    load_provenance(db, "Final_result", cw.FINAL)
+    load_workbook_notes(db, "Tempo_results", cw.TEMPO, ABOUT)
+    load_workbook_notes(db, "Final_result", cw.FINAL, SUMMARY)
     db.commit()
     broken = db.execute("PRAGMA foreign_key_check").fetchall()
     if broken:

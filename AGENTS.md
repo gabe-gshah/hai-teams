@@ -97,7 +97,7 @@ follow, Codex included. A workflow named beside one runs that whole stretch in C
 
 | Situation | First move | Detail |
 |---|---|---|
-| A model finished a whole benchmark | wait for the user's confirmation. Then **one** edit: the page, both workbooks, the `Provenance` row — rebuilt from the per-task files on disk | **`record-results`** · workflow `finish-run`; `sync-and-consistency.md` § Layer 4; `PLAN.md` § Two workbooks |
+| A model finished a whole benchmark | wait for the user's confirmation. Then **one** edit: the page, both workbooks, the sheet's notes (`Results/sheet_notes.py`) — rebuilt from the per-task files on disk | **`record-results`** · workflow `finish-run`; `sync-and-consistency.md` § Layer 4; `PLAN.md` § Two workbooks |
 | A selected model has not run a sheet | its cell stays blank. Never borrow the number of the model that used to hold the slot | `PLAN.md` § Two workbooks |
 | The commit is blocked by the doc check | read the finding first, then fix it or declare it with a reason | `doc-check.md` |
 | "Have we hit this before?" | grep the benchmark's own notes (named on its page), `Interpersonal_processes_benchmarks/NegotiationToM/ISSUES.md` (false alarms at the end), `provider-gotchas.md` | — |
@@ -110,8 +110,8 @@ follow, Codex included. A workflow named beside one runs that whole stretch in C
    `2>/dev/null` a search you will report, and use absolute paths: `cd` persists between shell calls,
    and a search from the wrong directory looks exactly like an empty one.
 2. **Print one real row before counting anything.** Field names differ per runner.
-3. **Match structured data by exact value, never substring.** The workbooks' `Provenance` column A
-   holds compound values (`MMLU · DocVQA`); `"DocVQA" in cell` once cleared MMLU's row.
+3. **Match structured data by exact value, never substring.** The workbooks' old `Provenance` column A
+   held compound values (`MMLU · DocVQA`); `"DocVQA" in cell` once cleared MMLU's row.
 4. **Cut a document by explicit anchors**, section by section — never "from heading A to heading B"
    on an assumed order. Three sections were moved silently that way.
 5. **Follow the entry point** — the `.sh` that submits, the config it reads — not the file whose

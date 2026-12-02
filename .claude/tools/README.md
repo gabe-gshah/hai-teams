@@ -43,7 +43,7 @@ after the user confirms.
 | `pull-results` | results and logs down, verified, committed | during a long run, and when it ends |
 | `audit-results` | schema → counts → usability → one configuration → score → verdict | after a pilot or a run, before any number is used |
 | `rescore-offline` | stored rows rescored with the one lenient matcher, flips read | a scorer changed, or two matchers in one benchmark |
-| `record-results` | page + both workbooks + Provenance in one edit, cell-diffed | the user has confirmed a finished run |
+| `record-results` | page + both workbooks + the sheet's notes in one edit, cell-diffed | the user has confirmed a finished run |
 | `sync-pass` | doc check → explicit-path commit → push both → Quest md5 if needed | the end of every finished change |
 
 ## Agents

@@ -212,7 +212,7 @@ sheet's highlighted `Overall Score` row is ours, on 0–1 with the QA rows conve
 - **Qwen's column is the DeepInfra rerun.** The Together run's judge files are archived and are not in
   the record. Six of its 482 SOPs stopped at the output cap and are judged as given.
 - **Haiku 5.5's error rate against humans is unmeasured** (`JUDGE_SELECTION.md` §8): these are the
-  judge's grades, and `Provenance` says so.
+  judge's grades, and the notes under its sheet say so.
 
 ## What its README says about showing reasoning
 

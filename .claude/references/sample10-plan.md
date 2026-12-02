@@ -1,4 +1,4 @@
-<!-- size-budget: 20000 -->
+<!-- size-budget: 20500 -->
 <!-- One job: the 10% sample rerun, split into work packages separate agents can take. Larger than
      the default because each package must stand alone for an agent with no other context. Delete
      this file once the run is recorded and its lasting facts have moved to their references. -->
@@ -92,7 +92,7 @@ settled ones:
 | MMLU Gemma, DocVQA Gemma | Together, `max_tokens` 12500 / 12000, no reasoning switch, so thinking was on |
 | EmoBench Qwen | Together, `max_tokens=8192`, no reasoning switch |
 | EmoBench Gemma | Together, **`temperature=0.6`**, no reasoning switch |
-| MMLU Deepseek, EmoBench Deepseek | no output cap, no reasoning knob exists |
+| MMLU Deepseek, EmoBench Deepseek | no output cap, no reasoning knob exists — except EmoBench's EA half, which is an earlier run at `max_tokens=256` (found 2026-12-01, [emobench.md](benchmarks/interpersonal/emobench.md)) |
 | BBH Qwen, BBH Gemma | runner has both Together and DeepInfra configs; which rows came from which must be checked |
 | NegotiationToM Qwen, Gemma | Together, reasoning off |
 | MMLU, DocVQA Gemini | native Google route; settled route is OpenRouter |

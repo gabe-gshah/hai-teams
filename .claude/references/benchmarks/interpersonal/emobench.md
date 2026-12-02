@@ -1,4 +1,4 @@
-<!-- size-budget: 9500 -->
+<!-- size-budget: 10200 -->
 <!-- Raised from 6000 on 2026-11-30 for § The 10% sample rerun, which holds what is EmoBench's own
      about it; WP11 of sample10-plan.md trims it once the run is recorded. -->
 # EmoBench — benchmark card
@@ -58,7 +58,7 @@ there), `results_archive_*` are superseded, and the sweep arms are `results_sw{A
 `results_default` is the `medium` arm, kept as its own Tempo column, and `results_eLow` /
 `results_eNone` are the August EU-only sweep arms. On Quest,
 `EMO_Gemini/` is the pre-rename copy of `EMO_Gemini_Flash2.5/`, byte-identical. Which folder a
-reported number came from is on the workbooks' `Provenance` sheet.
+reported number came from is under the workbooks' `Emo` sheet (`Results/sheet_notes.py`).
 
 ## Run order
 
@@ -139,6 +139,12 @@ Two things this changes for a runner:
 
 ## Its own traps
 
+- **The reported Deepseek column holds two configurations** (found 2026-12-01, from the rows and git).
+  Its EU rows are the uncapped rerun of 2026-05-26 (`4e199cda`); its EA rows are the first run at
+  `max_tokens=256` (`d6c08aad`), byte-identical to that commit and kept when the rerun resumed (each
+  EA shard logged "50 done, 0 remaining"). The cap left 34 EA replies empty and 3 cut: 37 of 200
+  scored wrong, so EA 0.65 is 130 / 200, and 0.80 over the 163 answered. Not rerun; stated under the
+  workbook's `Emo` sheet. Gemma's column ran at `temperature=0.6`, no seed, no output cap.
 - **`EMO_SCRIPT.md` is not about EmoBench.** Despite living in this folder, it is a repo-wide script
   analysis — its first sections cover BBH and DocVQA. It also points at `../CLAUDE.md`, a path that
   does not exist. Read it for the client/retry comparison table, not as EmoBench documentation — and **not for its BBH section, which was marked superseded on 2026-08-29** when every filename in it stopped existing. bbh's live record is `../tasks/bbh-parameters.md`.

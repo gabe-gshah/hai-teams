@@ -65,11 +65,11 @@ Every slot is at the full 20 tasks / 4,833 rows except Kimi. Macro is the mean o
 | — | `BBH_Kimi` | 0.9310 *(10 tasks)* | 1 | 1 | no |
 | — | `BBH_Gemini_Flash2.5` | 0.3455 | 3,002 | 0 | no — superseded, broken run |
 
-Qwen's 17 unusable rows are all in `dyck_languages` and are scored wrong, not dropped; that task
-reads 0.696. It is what the DeepInfra repair of 2026-08-30 left of 256.
+Qwen's 16 unusable rows (no `Final Answer:`, one of them empty — counted once, not 17 as written
+before 2026-12-01) are all in `dyck_languages` and are scored wrong, not dropped; that task reads 0.696. It is what the DeepInfra repair of 2026-08-30 left of 256.
 
 **Per-task cells live in the workbooks, not here** — `Final_result.xlsx` § Big Bench Hard for the
-selected models, `Tempo_results.xlsx` for all ten, each with the sources on its `Provenance` sheet. Both were
+selected models, `Tempo_results.xlsx` for all ten, each with its sources and settings under the sheet. Both were
 refreshed from these files on 2026-09-07: 76 cells changed in `Tempo_results.xlsx`, 0 in
 `Final_result.xlsx`, which already matched.
 

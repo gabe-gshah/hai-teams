@@ -589,7 +589,7 @@ Three facts that were wrong or unknown before, all found by reading code rather 
   with reasoning on, over the 27 MultiChallenge items (its §6).
 - **Recorded 2026-11-11, at the user's request, before any human comparison exists.** The five
   models' MultiChallenge and Wonderbread numbers are in both workbooks and `results.db` as Haiku
-  5.5's grades, and their `Provenance` rows say its error rate on our data is unmeasured. The §7.1
+  5.5's grades, and the notes under their sheets say its error rate on our data is unmeasured. The §7.1
   gate is read as met by §7.2–7.4 and §7.6; the bake-off and human labels below are still the open work.
 - **The bake-off and the human labels.** Neither exists yet. Until both do, Haiku 5.5's error rates
   on our data are unmeasured, so the corrected pass rate of §6.3 cannot be computed.

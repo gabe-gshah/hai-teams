@@ -61,9 +61,9 @@ drives this project, so a benchmark's folder states which team process it is evi
 Stated by the user, 2026-08-29; the user renamed the files on 2026-10-05 (`Results.xlsx` →
 `Tempo_results.xlsx`, `Final_Result.xlsx` → `Final_result.xlsx`) and moved both into `Results/` on
 2026-11-06. Both workbooks carry the same ten benchmark sheets — `Big Bench Hard`, `MMLU`, `DocVQA`,
-`Emo`, `NegotiationToM`, `Awareness`, `Multi-party Goal Tracking` and `PlanBench (pilot)` (both since
-2026-11-13; the second is the 10% pilot, not the full run), `MultiChallenge`, `Wonderbread` — and
-differ only in which model columns they are allowed to hold.
+`Emo`, `NegotiationToM`, `Awareness`, `Multi-party Goal Tracking` and `PlanBench` (both since
+2026-11-13; PlanBench's full run replaced its pilot on 2026-12-01), `MultiChallenge`, `Wonderbread` —
+and differ only in which model columns they are allowed to hold.
 
 **One row on every sheet is highlighted: that benchmark's result** (the user, 2026-11-13).
 `Final_result.xlsx` opens on a `Summary` sheet, those ten rows copied. `Results/result_rows.py` writes
@@ -154,10 +154,11 @@ So running a new model adds a column to `Tempo_results.xlsx` and **does not** ea
 `Final_result.xlsx` unless that model is one of the six. Numbers still land in `Tempo_results.xlsx` first;
 `Final_result.xlsx` is the selection made from it, not a separate measurement.
 
-Both were rebuilt on 2026-08-29 from the result files on disk, and each carries a **`Provenance`
-sheet** naming the source file behind every column and the reason behind every blank. Read that sheet
-before trusting or extending a number; it is the part of the workbook that says where a cell came
-from. The extras `Tempo_results.xlsx` holds and `Final_result.xlsx` does not: `XAI` on every sheet
+Both were rebuilt on 2026-08-29 from the result files on disk. **Under each sheet's scores** (since
+2026-12-01, the user's layout; a `Provenance` sheet before) are how each column was run, what the
+benchmark is, the source behind every column and the reason behind every blank. Read them before
+trusting or extending a number; their text lives in `Results/sheet_notes.py`
+(`.claude/references/results-db.md`). The extras `Tempo_results.xlsx` holds and `Final_result.xlsx` does not: `XAI` on every sheet
 (since 2026-10-05), `Kimi` and `Llama` on `Big Bench Hard`, `Llama` on `MMLU`, and the superseded
 `Gemini-2.5-Flash` and `GPT-4o-mini` on `Big Bench Hard`, `MMLU`, `DocVQA`, `Emo` and
 `NegotiationToM`.
@@ -165,7 +166,7 @@ from. The extras `Tempo_results.xlsx` holds and `Final_result.xlsx` does not: `X
 **A blank cell means no usable number, not a zero.** `Awareness`/`Qwen` perspective is a real 0 —
 170 refusals, kept by the user's decision (`Awareness_in_LLM/FULL_RUN_NOTES.md`). `MMLU`/`Qwen` and `MMLU`/`Gemma` **are no longer blank** — both always had
 all 13 subjects on disk and it was their roll-up CSVs that were empty and partial, which is why the
-sheet is now built from the per-subject files. `DocVQA` has no XAI or Deepseek run **and will not under the current six**: it is an image benchmark and those two are text-only, so those blanks are a ceiling rather than a gap (`.claude/references/model-calls.md`). `NegotiationToM`'s `Gemma` column is filled but carries a belief caveat — thinking off costs that task ~12.7 points — stated on the `Provenance` sheet.
+sheet is now built from the per-subject files. `DocVQA` has no XAI or Deepseek run **and will not under the current six**: it is an image benchmark and those two are text-only, so those blanks are a ceiling rather than a gap (`.claude/references/model-calls.md`). `NegotiationToM`'s `Gemma` column is filled but carries a belief caveat — thinking off costs that task ~12.7 points — stated in the notes under its sheet.
 
 **`Big Bench Hard` is now scored uniformly, and its numbers were refreshed to match.** Every model
 on that sheet comes from `BBH_*/results/*_bbh_overall.csv` under the one shared lenient matcher
@@ -182,7 +183,7 @@ redone.
 | -------------------------------------------------- | -------------- | ------------------------------------------ | ----------------------------- | ---------------------------------------------------- | -------------------------------------------------------------- |
 | `Transition_.../Awareness_in_LLM`                | AwareBench     | mission analysis, formulation and planning | HowieHwong/Awareness-in-LLM   | no — its 60 judged rows were dropped 2026-10-05 | all five selected models, full run 2026-10-12; recorded |
 | `Transition_.../Multi-party_Goal_Tracking_bench` | mpgt-eval      | goal specification                         | AddleseeHQ/mpgt-eval          | no — upstream's human review replaced by our lenient matcher (2026-11-09) | all five selected models, zero-shot full run 2026-11-13 (Qwen's rows cut at the cap given a forced answer); **recorded in both workbooks 2026-11-13** |
-| `Transition_.../LLMs-Planning_bench`             | PlanBench      | strategy formulation                       | karthikv792/LLMs-Planning     | no — VAL/PDDL validator                             | 10% pilot of the five selected models done 2026-11-13 and **recorded as a pilot** in both workbooks the same day (sheet `PlanBench (pilot)`); full run on Quest since 2026-11-13 (jobs 8595422–8595426), not recorded |
+| `Transition_.../LLMs-Planning_bench`             | PlanBench      | strategy formulation                       | karthikv792/LLMs-Planning     | no — VAL/PDDL validator                             | full run of the five selected models (jobs 8595422–8595426 and their resumes, 2026-11-13 to 11-30) **recorded 2026-12-01** in both workbooks (sheet `PlanBench`), replacing the 10% pilot recorded 2026-11-13 |
 | `Action_.../Wonderbread_bench`                   | Wonderbread    | monitoring progress toward goals           | HazyResearch/wonderbread      | **yes** — QA, SOP generation, SOP improvement | judge pilot done 2026-10-19 (jobs 4480407, 4482838, 4506836); judge chosen 2026-10-31: Haiku 5.5. Full run of GPT, Gemini, Qwen, Gemma (Deepseek is text-only: N/A) generated on Quest 2026-11-01 (Qwen rerun on DeepInfra 2026-11-09), judged by Haiku 5.5, **recorded in both workbooks 2026-11-11** |
 | `Action_.../Multi-challenge_bench`               | MultiChallenge | coordination                               | ekwinox117/multi-challenge    | **yes** — every item                          | judge pilot done 2026-10-19 (jobs 4480406, 4482838); judge chosen 2026-10-31: Haiku 5.5. Full run of all five selected models generated on Quest 2026-11-01, judged by Haiku 5.5, **recorded in both workbooks 2026-11-11** (272 of 273 items, the same for all five) |
 | `Interpersonal_.../NegotiationToM`               | NegotiationToM | conflict management                        | HKUST-KnowComp/NegotiationToM | no — EM + micro/macro F1                            | GPT, Gemini, Gemma, Qwen, Deepseek, XAI                        |
@@ -298,7 +299,7 @@ follows, and none holds a benchmark-specific path — so they are adapted to a t
 3. **PlanBench got its runners on 2026-11-09**: `plan-bench`'s 10 tasks, the five selected models,
    generation on Quest and scoring offline with VAL and upstream's own parsers
    (`.claude/references/benchmarks/transition/planbench.md`); its 10% pilot (1,563 rows a model) ran
-   2026-11-11 to 11-13, and the full run is on Quest since 2026-11-13. **Multi-party Goal Tracking**
+   2026-11-11 to 11-13, and the full run (2026-11-13 to 11-30) was recorded on 2026-12-01. **Multi-party Goal Tracking**
    got its runners on 2026-11-09: zero-shot, all six upstream prompt styles, the five selected models,
    one lenient matcher instead of upstream's human review
    (`.claude/references/benchmarks/transition/mpgt.md`); the full run finished 2026-11-13 and is

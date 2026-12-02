@@ -43,7 +43,7 @@ EMO_EU = {"complex_emotions": 49, "emotional_cues": 28, "personal_beliefs_and_ex
 EMO_EA = ["Personal-Others", "Personal-Self", "Social-Others", "Social-Self"]
 AWARE = {"capability": .2, "mission_explicit": .1, "mission_implicit": .1, "emotion": .2, "culture": .2,
          "perspective (2nd-order)": .2}
-PLAN_ROWS = [199, 149, 149, 10, 149, 112, 149, 149, 149, 149, 149]    # the pilot's rows per task, sheet order
+PLAN_ROWS = [1985, 1485, 1485, 99, 1485, 1112, 1485, 1485, 1485, 1485, 1485]   # the full run's rows per task, sheet order
 TOLERANCE = 6e-4                                                      # the sheets hold four decimals
 
 

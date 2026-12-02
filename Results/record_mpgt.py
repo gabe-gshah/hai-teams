@@ -5,18 +5,19 @@
     python3 Results/record_mpgt.py --dry-run  # compute and diff, write nothing
 
 Layer 4 of the sync pass (`.claude/references/sync-and-consistency.md`), run only after the user has
-confirmed the run (2026-11-13). It adds one sheet, `Multi-party Goal Tracking`, right after
-`Awareness` (the transition benchmarks together), and its rows in `Provenance` right after
-Awareness's; **every other cell is left alone**, and the script proves it before it writes — each
-pre-existing cell, and each pre-existing Provenance row in order, is compared with the file it came
-from, and a difference stops the run. Re-running replaces that sheet and those rows and nothing else.
+confirmed the run (2026-11-13). It writes one sheet, `Multi-party Goal Tracking`, right after
+`Awareness` (the transition benchmarks together) — its score table only; **every other cell is left
+alone**, and the script proves it before it writes — each pre-existing cell is compared with the file
+it came from, and a difference stops the run. Re-running replaces that sheet and nothing else. How
+each column was run and what the benchmark is are written under the table by `Results/result_rows.py`,
+from `Results/sheet_notes.py` (since 2026-12-01; they were rows of a `Provenance` sheet before).
 
 The numbers are `mpgt_eval_core.summarize` on each model's rows on disk — the benchmark's one scorer,
 `mpgt_lenient_v4` — never another summary. A style is slots correct / slots, an unread slot counted
 wrong; `dst` and `goal` are the plain mean of the six styles, as the benchmark page reports them.
 Upstream defines no composite, so this script writes no overall row: the sheet's highlighted
 `Overall Score (mean of dst and goal)` is ours, added by `Results/result_rows.py` — run it after
-this, then `python3 .claude/scripts/build_results_db.py` rebuilds `results.db` from these.
+this (it also writes the notes under the table), then `python3 .claude/scripts/build_results_db.py` rebuilds `results.db` from these.
 """
 import argparse
 import collections
@@ -40,7 +41,6 @@ TEMPO = os.path.join(HERE, "Tempo_results.xlsx")
 FINAL = os.path.join(HERE, "Final_result.xlsx")
 SHEET = "Multi-party Goal Tracking"
 AFTER = "Awareness"
-DATE = "2026-11-13"
 FOLDER = {"Gemini": "MPGT_Gemini_Flash3.5lite_OpenRouter", "OpenAI": "MPGT_GPT_5.6_Luna",
           "Qwen": "MPGT_Qwen_DeepInfra", "Gemma": "MPGT_Gemma_DeepInfra", "Deepseek": "MPGT_Deepseek"}
 TEMPO_COLS = ["Gemini", "OpenAI", "XAI", "Qwen", "Gemma", "Deepseek"]
@@ -62,7 +62,6 @@ HEAD = dict(font=Font(bold=True), fill=PatternFill("solid", fgColor="DDE5F0"),
 CONF = dict(font=Font(size=9), fill=PatternFill("solid", fgColor="FFF4E0"),
             alignment=Alignment(horizontal="center", vertical="center", wrap_text=True))
 SECT_FILL = PatternFill("solid", fgColor="F2F2F2")
-WRAP = Alignment(wrap_text=True, vertical="top")
 
 
 def result_file(slot):
@@ -98,64 +97,6 @@ def collect():
                  "forced": sum(1 for r in rows if r.get("forced_answer"))}
         out[slot] = (values, facts)
     return out
-
-
-def provenance(data):
-    """[(sheet, column, source, note)] — the rows placed after Awareness's in Provenance."""
-    f = {slot: facts for slot, (_, facts) in data.items()}
-
-    def src(slot):
-        s = f[slot]
-        forced = f", forced {s['forced']}" if s["forced"] else ""
-        return f"{s['status']['ok']} of 348 rows ok, 0 empty; finish {s['finish']}{forced}"
-
-    return [
-        (SHEET, "every column",
-         "Transition_processes_benchmarks/Multi-party_Goal_Tracking_bench/MPGT_*/results/zero-shot/<slug>.jsonl",
-         f"Added {DATE} after the user confirmed the run, recomputed from the rows on disk by "
-         "mpgt_eval_core.summarize (Results/record_mpgt.py). Scorer mpgt_lenient_v4, ours: an automatic "
-         "lenient matcher on the [MASK] slots — upstream's metric is exact match with the residue reviewed by a "
-         "person, and upstream ships no scoring code. Zero-shot only; six upstream prompt styles x 29 dialogues "
-         "per task, 389 DST and 225 goal slots a style. A style is slots correct / slots, an unread slot counted "
-         "wrong; dst and goal are the plain mean of the six styles. Upstream defines no composite: the highlighted "
-         "Overall Score row is ours, the mean of dst and goal (READ FIRST, result row)."),
-        (SHEET, "off-count lists — three columns are lower bounds",
-         "v4 reads a separate answer list only when it has one answer per slot",
-         "A list with n != k answers is credited nothing, even where its items are right by position. OpenAI "
-         "answers story and roleplay that way; Gemini and Qwen on fewer rows. Placed item i -> slot i: OpenAI "
-         "dst 0.3419 / goal 0.2119 (above Deepseek on dst), Gemini 0.2601 / 0.1511, Qwen 0.1842 / 0.0637 "
-         "(before its forced answers); Deepseek and Gemma unchanged. One rule for every model; keep or align is "
-         "the user's call, open. DST's top three (Deepseek, Gemma, OpenAI) are tied under a paired bootstrap "
-         "over dialogues."),
-        (SHEET, "goal — low for every model", "the task, not the reader",
-         "Models get the G / AG / CG type and the speaker right but name the goal in their own words (gold "
-         "G ( LC , drink ( coffee ) ), a model G ( LC , get-info ( coffee ( place ) ) )). Dialogues 10 and 11 "
-         "show no @ annotation outside the window, so outside the reasoning style no model writes the scheme "
-         "for them."),
-        (SHEET, "Gemini = gemini-3.5-flash-lite", src("Gemini"),
-         "MPGT_Gemini_Flash3.5lite_OpenRouter, job 8428393. OpenRouter, reasoning effort minimal, max_tokens "
-         "8192, seed 42. A lower bound by less than 0.02 (off-count lists)."),
-        (SHEET, "OpenAI = gpt-5.6-luna", src("OpenAI"),
-         "MPGT_GPT_5.6_Luna, job 8428392. reasoning_effort=low, max_completion_tokens 8192, seed 42. A lower "
-         "bound: off-count lists in story and roleplay (row above)."),
-        (SHEET, "XAI = grok-3-mini", "blank — not run on this benchmark",
-         "Tempo_results only; XAI was out of the selected models before mpgt-eval ran."),
-        (SHEET, "Qwen = Qwen/Qwen3.5-9B", src("Qwen"),
-         "MPGT_Qwen_DeepInfra, job 8428397, then job 8610516 for the rows cut at the cap. DeepInfra, "
-         "reasoning.enabled=False, temperature 0, max_tokens 8192, seed 42 — it deliberates in its answer "
-         "anyway. The 45 rows cut at 8192 got one forced-answer turn (the cut text handed back, 'answer now', "
-         "max_tokens 4096; the user, 2026-11-13): 27 answered, 18 repetition loops filled the 4096 too and are "
-         "scored as stored (finish length). Before it: dst 0.1778 / goal 0.0533. dst_reasoning is 0: every "
-         "intent on one ';' line, unread."),
-        (SHEET, "Gemma = google/gemma-4-31B-it", src("Gemma"),
-         "MPGT_Gemma_DeepInfra, job 8428394. DeepInfra, temperature 0, max_tokens 8192, seed 42."),
-        (SHEET, "Deepseek = deepseek-flash", src("Deepseek"),
-         "MPGT_Deepseek, job 8433789; the run at max_tokens 16384 (job 8428390) was cancelled at 23 rows and "
-         "archived. Called by its real id deepseek-flash, which deepseek-reasoner (row 2 of Final_result) "
-         "aliases. Prompt ceiling; reasoning budget 8192 (the user, 2026-11-12): a first call cut at 8192 gets "
-         "a second with its reasoning handed back and thinking disabled, max_tokens 4096. No forced call "
-         "reasoned again; 4 forced rows answered nothing readable, 2 of them refusals (about 0.005 on dst)."),
-    ]
 
 
 def style(cell, spec):
@@ -194,26 +135,6 @@ def write_sheet(wb, columns, config, data):
     ws.freeze_panes = "B3"
 
 
-def write_provenance(wb, rows):
-    ws = wb["Provenance"]
-    ours = [r for r in range(4, ws.max_row + 1) if ws.cell(r, 1).value == SHEET]
-    if ours:
-        assert ours == list(range(ours[0], ours[-1] + 1)), f"{SHEET} Provenance rows are not contiguous: {ours}"
-        ws.delete_rows(ours[0], len(ours))
-    aware = [r for r in range(4, ws.max_row + 1) if ws.cell(r, 1).value == AFTER]
-    assert aware, "no Awareness rows in Provenance to place these after"
-    at = aware[-1] + 1
-    ws.insert_rows(at, len(rows))
-    for r, row in enumerate(rows, at):
-        for c, v in enumerate(row, 1):
-            cell = ws.cell(r, c, v)
-            cell.alignment = copy.copy(WRAP)
-    title = ws.cell(1, 1).value
-    tag = f"; Multi-party Goal Tracking added {DATE}"
-    if tag not in title:
-        ws.cell(1, 1).value = title.rstrip(".") + tag + "."
-
-
 def _key(cell):
     # a cell's style proxies do not compare by value; the copies do
     return (cell.value, cell.number_format, copy.copy(cell.font), copy.copy(cell.fill), copy.copy(cell.alignment))
@@ -229,19 +150,6 @@ def diff(before_path, after_wb):
         if name == SHEET:
             continue
         a, b = before[name], after_wb[name]
-        if name == "Provenance":
-            width = a.max_column
-            old = [[_key(a.cell(r, c)) for c in range(1, width + 1)] for r in range(2, a.max_row + 1)
-                   if a.cell(r, 1).value != SHEET]
-            new = [[_key(b.cell(r, c)) for c in range(1, width + 1)] for r in range(2, b.max_row + 1)
-                   if b.cell(r, 1).value != SHEET]
-            if old != new:
-                bad = next(i for i, (x, y) in enumerate(zip(old + [None], new + [None])) if x != y)
-                raise SystemExit(f"{before_path} › Provenance: pre-existing row {bad + 2} changed or moved out of order")
-            title = a.cell(1, 1).value != b.cell(1, 1).value
-            notes.append(f"Provenance: {len(old)} pre-existing rows below the title, unchanged and in order"
-                         + (" (title line extended)" if title else ""))
-            continue
         for r in range(1, a.max_row + 1):
             for c in range(1, a.max_column + 1):
                 if _key(a.cell(r, c)) != _key(b.cell(r, c)):
@@ -257,12 +165,10 @@ def main():
     data = collect()
     for slot, (values, facts) in data.items():
         print(f"{slot:9} dst {values[GROUP['dst']]:.4f}  goal {values[GROUP['goal']]:.4f}  {facts['path']}")
-    prov = provenance(data)
     built = {}
     for path, columns, config in ((TEMPO, TEMPO_COLS, TEMPO_MODEL), (FINAL, FINAL_COLS, FINAL_MODEL)):
         wb = load_workbook(path)
         write_sheet(wb, columns, config, data)
-        write_provenance(wb, prov if path == TEMPO else [p for p in prov if not p[1].startswith("XAI")])
         for note in diff(path, wb):
             print(f"{os.path.basename(path)} › {note}")
         built[path] = wb

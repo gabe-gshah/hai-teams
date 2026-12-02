@@ -116,11 +116,26 @@ WRAP = Alignment(wrap_text=True, vertical="top")
 
 # ── reading ────────────────────────────────────────────────────────────────────────────────────
 
+def table_rows(ws):
+    """Row numbers of a result sheet's score table: row 3 down to the first row whose column A is
+    empty. Below that blank row Results/result_rows.py writes the sheet's settings and notes, which
+    are never scores. The one rule for where a table ends, used by every reader of the workbooks."""
+    out = []
+    for r in range(3, ws.max_row + 1):
+        if ws.cell(r, 1).value in (None, ""):
+            break
+        out.append(r)
+    return out
+
+
 def sheet_values(path, sheet):
     """{row label: {slot: value}} and {slot: model/config text} from one workbook sheet."""
     ws = load_workbook(path, data_only=True)[sheet]
     head = [c.value for c in ws[1]]
-    rows = {r[0]: dict(zip(head[1:], r[1:])) for r in ws.iter_rows(min_row=3, values_only=True) if r[0]}
+    rows = {}
+    for r in table_rows(ws):
+        values = [ws.cell(r, c).value for c in range(1, len(head) + 1)]
+        rows[values[0]] = dict(zip(head[1:], values[1:]))
     return rows, dict(zip(head[1:], [c.value for c in ws[2]][1:]))
 
 

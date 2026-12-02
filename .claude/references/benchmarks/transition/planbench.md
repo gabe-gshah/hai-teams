@@ -6,24 +6,29 @@
 
 Strategy formulation. Upstream `karthikv792/LLMs-Planning`. **Scored by the VAL validator and
 upstream's own text parsers — no LLM in our scoring.** Runners for the five selected models written
-2026-11-09, smoke-tested locally. The 10% pilot ran on Quest 2026-11-11 to 11-13 on the user's
-go-ahead, all five models pulled and scored (`## Run order`). A pilot is a feasibility run on every
-10th instance; **the user had it recorded as a pilot on 2026-11-13** (below). The full set is on
-Quest since the same day and is not recorded.
+2026-11-09, smoke-tested locally. The 10% pilot ran on Quest 2026-11-11 to 11-13 and was recorded as
+a pilot; **the full run (2026-11-13 to 11-30) was confirmed by the user and recorded on 2026-12-01**,
+replacing it (below; `## Run order` has each model's run).
 
-## Pilot results — recorded 2026-11-13 as `PlanBench (pilot)`
+## Results — full run, recorded 2026-12-01 as `PlanBench`
 
-Both workbooks and `results.db`, written by `Results/record_planbench.py` from each model's
-`<slug>_scored.jsonl` (then `Results/result_rows.py`). Correct of the 1,513 scored pilot rows — the
-sheet's highlighted row; per-task cells and each column's caveats are in the workbook.
+The user confirmed the five runs on 2026-12-01. Both workbooks and `results.db`, written by
+`Results/record_planbench.py` from each model's `results/<slug>_scored.jsonl` (scorer `pb_lenient_v2`;
+then `Results/result_rows.py`). It refuses unless every model is scored on the same rows, each
+model's scored rows under one config as the rows record it, and the settings stated in
+`Results/sheet_notes.py` match that config. Correct of the 15,076 scored rows — the sheet's
+highlighted row; per-task cells, each column's settings and its caveats are under the sheet.
 
 | Gemini | OpenAI | Qwen | Gemma | Deepseek |
 |--:|--:|--:|--:|--:|
-| 653 · 0.4316 | 1,189 · 0.7859 | 687 · 0.4541 | 848 · 0.5605 | 1,392 · 0.9200 |
+| 6,468 · 0.4290 | 11,926 · 0.7911 | 7,654 · 0.5077 | 8,377 · 0.5557 | 13,901 · 0.9221 |
 
-Qwen's is `results_archive_budget_prompt_20261113`, the configuration kept for the full run, without
-its retry: a lower bound set by the cap. **When the full run is recorded**, point the script's
-`SOURCE` at `results/`, rename its `SHEET` and the entry in `build_results_db.BENCHMARKS`, rerun.
+Qwen wrote 15,564 rows: the 4 missing and its 386 rows under the later wording are all
+`obfuscated_deceptive_logistics`, in no row. Its `results/Qwen-Qwen3_5-9B_scored.jsonl` (272 MB) is
+**not in git** — over GitHub's 100 MB limit; `plan_scorer.py` rebuilds it from the five shards, which
+are. Its `_health_overall.csv` predates the last save (15,568 rows, 21 empty) and the recorder does
+not read it. The pilot's numbers, superseded: 653 · 0.4316, 1,189 · 0.7859, 687 · 0.4541,
+848 · 0.5605, 1,392 · 0.9200 of 1,513 (scorer v1).
 
 ## Paths
 
@@ -126,8 +131,7 @@ moved. Full set, by-task table, v1 → v2:
     few rows.
 - The rest of the still-wrong rows the reviewer sampled are genuine errors. Qwen omits a clear or
   on-the-table fact, or calls a held block clear.
-- The pilot recorded on 2026-11-13 was scored by v1, so `record_planbench.py` still asserts v1. The
-  full set is recorded with v2 once the user confirms it.
+- The pilot recorded on 2026-11-13 was scored by v1. The full set was recorded with v2 on 2026-12-01.
 
 **749 of task 7's 1,485 rows cannot score for any answer**, under v1 and v2 alike (reviewer,
 2026-11-22). Upstream's own rendering of each gold (`task_utils.get_state_translation`, which wrote
@@ -274,7 +278,7 @@ plan_optimality cuts 17% of rows against task 1's 1.2%, and ~40% of its retries 
 
 **GPT finished, 2026-11-14 ~01:50** (job 8595422, all shards `COMPLETED 0:0` in 6 h 19–6 h 29 min):
 15,568 rows, 0 empty, no `length`, `complete` 1, every `.err` empty; 18 files pulled md5-identical
-and scored. Not yet confirmed by the user. Its 88 task-3 `parse_fail` (79 in logistics) are replies
+and scored. Confirmed by the user 2026-12-01. Its 88 task-3 `parse_fail` (79 in logistics) are replies
 that wrote a plan and no verdict — no answer, so wrong, not a formatting penalty. **Deepseek's
 `CutRetry` binds on one slice:** at 02:03, 114 rows cut at 16,384, 105 of them in
 `logistics/task_2_plan_optimality` (37% of its 285), 62 forced — every forced answer `stop`, 263–819
@@ -294,7 +298,7 @@ slice has ≥20 rows), ~$12 off-peak to ~$24 peak before `CutRetry`'s extra call
 (`mystery_blocksworld|task_8_1_goal_shuffling|74`, five calls past the 240 s hard limit; 37 such
 timeouts in the run, the rest answered on retry). 15,568 rows, 373 `length` (185 of them
 obfuscated); 18 files md5-pulled and scored interim: 8,304 of 15,076 by-task rows (0.551; pilot
-0.561). Resubmitting shard 4 alone (`--array=4`) refills the row. Not yet confirmed by the user.
+0.561). Resubmitting shard 4 alone (`--array=4`) refills the row. Confirmed by the user 2026-12-01.
 
 **Qwen stopped on DeepInfra balance, 2026-11-15 03:05 (31 h 40 min)** — as `FAILURE_HALT`, because
 DeepInfra's 402 wording was not a billing signature (provider-gotchas.md § Classifying a refusal;
@@ -311,7 +315,7 @@ OpenRouter 9.89 left, DeepSeek 19.95, DeepInfra answered a probe): `plan_eval_co
 stay — Gemini 8870964, Deepseek 8870965, Qwen 8870966 (long, 7 days), Gemma 8870967 (`--array=4`).
 Every shard cleared its own halt marker and called only the missing rows. **Gemini and Gemma were
 complete by 16:49:** 15,568 rows each, 0 empty, `complete` 1, one config; pulled md5-identical and
-scored — Gemini 6,329 / 15,076 (0.420), Gemma 8,304 / 15,076 (0.551). Not yet confirmed by the user.
+scored — Gemini 6,329 / 15,076 (0.420), Gemma 8,304 / 15,076 (0.551). Confirmed by the user 2026-12-01.
 
 **Deepseek 14 rows short on DeepSeek balance again, 2026-11-16 00:35** (job 8870965, 7 h 05–7 h 57
 min): shards 0 and 4 `COMPLETED 0:0`, shards 1–3 `shardN_BILLING_HALT.txt` and exit 1, balance −0.00.
@@ -332,8 +336,8 @@ that filled the cap is a "feast / overcome" loop with no `[PLAN END]`, scored wr
 - One `reasoning_content` fallback: blocksworld task 3 #38 in the first run, which stopped with empty
   content.
 
-The 18 files were md5-pulled and rescored. The score is unchanged at **13,876 / 15,076 (0.920)**. Not
-yet confirmed by the user.
+The 18 files were md5-pulled and rescored. The score is unchanged at **13,876 / 15,076 (0.920)**. Confirmed by
+the user 2026-12-01.
 
 **Qwen at 9,627 rows the same hour** (job 8870966, all five shards running): 2 empty rows, 30
 `length` rows that are all forced answers filling the 4,096 cap (20 in mystery_blocksworld task 1).

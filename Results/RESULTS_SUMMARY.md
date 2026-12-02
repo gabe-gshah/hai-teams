@@ -1,7 +1,7 @@
 # Results summary — five models on ten team-process benchmarks
 
-Status: 14 November 2026. Nine benchmarks are complete runs. **PlanBench is a pilot on one tenth of
-its questions**; its numbers will be replaced when the full run is in.
+Status: 1 December 2026. All ten benchmarks are complete runs; PlanBench's full run replaced its
+pilot on this date.
 
 This note goes with the workbook `Final_result.xlsx`. It says what each benchmark's result is, what
 to keep in mind before comparing models on it, and how the benchmarks are averaged.
@@ -27,8 +27,12 @@ ability beside them as a baseline. Five models were run on every benchmark they 
 - **One sheet per benchmark**: a row for each sub-benchmark, a column for each model, the model's
   exact name in row 2. **One row on every sheet is highlighted in yellow. That row is the
   benchmark's result** — the single number used whenever benchmarks are compared or averaged.
-- **`Provenance`**, the last sheet, says for every sheet and column which run the numbers come
-  from, how they were scored, and what in them is unusable.
+- **Under the scores on every sheet**: *How each column was run* — for each model the model id
+  sent, the provider route, the reasoning setting, the output cap, temperature, seed, retries,
+  prompt, scorer, rows scored and the run; *About this benchmark* — what it measures, its data, how
+  it is scored and what the result row is; and *Notes* — what in the numbers is unusable or differs
+  between models. Read them before comparing two columns.
+- Under the `Summary`, what the workbook as a whole is and how to read it.
 
 A blank cell means there is no usable number. It never means zero.
 
@@ -41,7 +45,7 @@ A blank cell means there is no usable number. It never means zero.
 | MMLU | general task ability | 0.9135 | **0.9176** | 0.8802 | 0.9071 | 0.9174 | 0.9277 |
 | DocVQA | general task ability | 0.9686 | 0.9288 | **0.9705** | 0.9405 | N/A | 0.9705 |
 | AwareBench | transition — mission analysis | 0.7936 | 0.7909 | 0.6912 | 0.7897 | **0.9159** | 0.9274 |
-| PlanBench (pilot) | transition — strategy formulation | 0.4316 | 0.7859 | 0.4541 | 0.5605 | **0.9200** | 0.9200 |
+| PlanBench | transition — strategy formulation | 0.4290 | 0.7911 | 0.5077 | 0.5557 | **0.9221** | 0.9221 |
 | Multi-party Goal Tracking | transition — goal specification | 0.2040 | 0.2640 | 0.1177 | 0.2583 | **0.2900** | 0.2958 |
 | Wonderbread | action — monitoring progress | **0.7707** | 0.7699 | 0.7167 | 0.7614 | N/A | 0.8135 |
 | MultiChallenge | action — coordination | 0.4528 | 0.4434 | 0.2835 | 0.4893 | **0.5795** | 0.5795 |
@@ -66,7 +70,7 @@ project and labelled on the sheet with its formula. That is the case for four be
 | MMLU | `MMLU` | 13 of MMLU's 57 subjects, 3,943 multiple-choice questions | mean of the 13 subject accuracies |
 | DocVQA | `DocVQA` | 5,349 questions about images of documents | accuracy, the share of answers counted right — a row added for this project. ANLS, the benchmark's own graded metric, is the row beside it |
 | AwareBench | `Awareness` | 4,015 prompts on whether a model knows its own capability and mission and reads emotion, culture and another person's perspective | mean of the five dimension accuracies |
-| PlanBench (pilot) | `PlanBench (pilot)` | writing, checking, reusing and repairing plans, 10 task types; a plan validator decides | **ours**: correct ÷ questions with all tasks pooled; the authors report each task on its own |
+| PlanBench | `PlanBench` | writing, checking, reusing and repairing plans, 10 task types, 15,076 scored questions; a plan validator decides | **ours**: correct ÷ questions with all tasks pooled; the authors report each task on its own |
 | Multi-party Goal Tracking | `Multi-party Goal Tracking` | filling in the dialogue state and each speaker's goal in conversations between several people, under six prompt styles | **ours**: mean of the two tasks, each the mean of its six styles |
 | Wonderbread | `Wonderbread` | answering questions about recorded web workflows, and writing the step-by-step procedure for them; an LLM judge grades | **ours**: mean of the eight judged criteria, the four question-answering ones first converted to 0–1 |
 | MultiChallenge | `MultiChallenge` | 272 multi-turn conversations of four challenge types; an LLM judge decides pass or fail | mean of the four pass rates |
@@ -79,14 +83,18 @@ project and labelled on the sheet with its formula. That is the case for four be
 reasoning setting it was kept short on most benchmarks — Gemini at minimal effort, OpenAI at low,
 Qwen and Gemma with thinking off — but the setting is not identical on all ten. The Deepseek column
 is `deepseek-reasoner` on the older runs and `deepseek-flash`, the model that name now points to, on
-AwareBench, PlanBench, Multi-party Goal Tracking and MultiChallenge. `Provenance` records each case.
+AwareBench, PlanBench, Multi-party Goal Tracking and MultiChallenge. Each sheet's *How each column
+was run* records every case.
 
 **BIG-Bench Hard** is near its ceiling. On 15 of the 20 tasks at least one model scores 1.000, so
-the models differ by little. Qwen's `dyck_languages` (0.696) counts 17 unusable answers as wrong.
+the models differ by little. Qwen's `dyck_languages` (0.696) counts 16 unusable answers as wrong.
+Qwen's and Gemma's columns mix two providers: some tasks were rerun with thinking off after the first
+provider returned empty answers, the rest kept from the first run, where thinking was on.
 
 **MMLU** is 13 subjects, not the whole benchmark, and two answer-matching rules sit behind one
-sheet: Gemini and OpenAI are scored by a lenient matcher, Qwen, Gemma and Deepseek by strict
-equality, and Deepseek was asked for the answer's text where the others were asked for a letter.
+sheet: Gemini and OpenAI are scored by the shared lenient matcher, Qwen, Gemma and Deepseek by
+matchers of their own that accept the same answer forms (letter, text or index), and Deepseek was
+asked for the answer's text where the others were asked for a letter.
 OpenAI's lead over Deepseek is 0.0002 — a tie.
 
 **DocVQA** has two rows of different kinds. Accuracy, the result, counts an answer right or wrong;
@@ -98,11 +106,13 @@ questions need a human or LLM grader and were left out. `perspective (2nd-order)
 and a fifth of the result. Qwen's 0.0 there is real — it declined every one — and Gemma's 0.129
 includes 124 it declined, so that row reflects refusals more than ability.
 
-**PlanBench** is a pilot: every tenth question, 1,513 scored per model, so a task row rests on
-between 10 and 199 questions. Qwen's column is a lower bound — 320 of its 1,513 answers were cut off
-at the output limit. `task_3_plan_verification_with_llm_plans` cannot pass 0.7, because 3 of its 10
-pilot questions have no reference answer. Two question sets, 50 questions a model between them, are
-left out for every model because the benchmark's own parser cannot score them.
+**PlanBench** is the full run: 15,076 scored questions a model. Two task rows cap every model
+below 1, because the benchmark's own parsers cannot score some reference answers:
+`task_7_plan_execution` at 0.496 and `task_3_plan_verification_with_llm_plans` at 0.505. Qwen and
+Deepseek had one retry, under a stricter length limit, for an answer cut off at the output limit,
+and then a forced answer; the other three did not. Gemma's output limit is 4,096 tokens, and 188 of
+its answers reached it. One domain's two question sets, 492 questions a model, are left out for every model
+because the benchmark's own parser cannot score it.
 
 **Multi-party Goal Tracking** is scored by an automatic matcher written for this project; the
 benchmark's authors reviewed answers by hand. An answer the matcher cannot place counts as wrong:
@@ -126,6 +136,8 @@ them, so single rows are noisy.
 
 **EmoBench** is small. With 400 questions, one question moves a row by 0.015–0.036. The result is
 the mean of its two halves, not of the eight rows. Gemma's column was run at temperature 0.6.
+Deepseek's application half comes from an earlier run with a 256-token output limit: 37 of its 200
+answers are empty or cut off and count as wrong (0.65 of all 200, 0.80 of the 163 it answered).
 
 **NegotiationToM**: `All_EM` is not the total. It is a separate, stricter metric — a dialogue counts
 only if every question about it is answered right — so 0.04–0.09 is its normal range. In the result,
@@ -150,12 +162,9 @@ Every benchmark weighs the same, whatever its number of questions.
 <!-- generated:averages -->
 | Benchmarks counted | How many | Gemini | OpenAI | Qwen | Gemma | Deepseek | Oracle 1 | Oracle 2 |
 |---|--:|--:|--:|--:|--:|--:|--:|--:|
-| All, the pilot included | 10 | 0.6727 | **0.7102** | 0.6186 | 0.6968 | — | 0.7656 | 0.7742 |
-| Those every model has a score on, the pilot included | 8 | 0.6234 | 0.6754 | 0.5623 | 0.6583 | **0.7263** | 0.7394 | 0.7448 |
-| Complete runs only | 9 | 0.6995 | 0.7018 | 0.6368 | **0.7119** | — | 0.7485 | 0.7580 |
-| Complete runs every model has a score on | 7 | 0.6508 | 0.6596 | 0.5778 | 0.6722 | **0.6987** | 0.7136 | 0.7198 |
+| All | 10 | 0.6724 | **0.7107** | 0.6239 | 0.6963 | — | 0.7659 | 0.7744 |
+| Those every model has a score on | 8 | 0.6231 | 0.6760 | 0.5690 | 0.6576 | **0.7266** | 0.7397 | 0.7450 |
 <!-- /generated:averages -->
 
 Bold is the best single model. Both oracles choose with the scores already known, so they are upper
-bounds on what choosing a model in advance could reach, not estimates of it. The rows that include
-the pilot count PlanBench at its pilot result.
+bounds on what choosing a model in advance could reach, not estimates of it.
